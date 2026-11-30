@@ -13,6 +13,9 @@ internal sealed class Settings
     /// <summary>Arayüz dili: "auto" (Windows diline göre), "tr", "en".</summary>
     public string Language { get; set; } = "auto";
 
+    /// <summary>İlk açılış selamı gösterildi mi?</summary>
+    public bool Welcomed { get; set; }
+
     /// <summary>Windows açılınca penguen de başlasın (HKCU\...\Run).</summary>
     public bool StartWithWindows { get; set; }
 

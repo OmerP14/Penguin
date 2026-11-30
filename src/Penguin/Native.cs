@@ -98,6 +98,35 @@ internal static class Native
     [DllImport("user32.dll")]
     public static extern bool DestroyIcon(IntPtr hIcon);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UpdateLayeredWindow(
+        IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst, ref SIZE psize,
+        IntPtr hdcSrc, ref POINT pptSrc, int crKey, ref BLENDFUNCTION pblend, int dwFlags);
+
+    /// <summary>32 bit ARGB bir bitmap'i katmanlı pencereye (verilen konumda) basar. Konuşma balonu için.</summary>
+    public static void SetLayeredBitmap(IntPtr hwnd, Bitmap bitmap, Point position)
+    {
+        IntPtr screenDc = GetDC(IntPtr.Zero);
+        IntPtr memDc = CreateCompatibleDC(screenDc);
+        IntPtr hBitmap = IntPtr.Zero, old = IntPtr.Zero;
+        try
+        {
+            hBitmap = bitmap.GetHbitmap(Color.FromArgb(0)); // alpha korunur
+            old = SelectObject(memDc, hBitmap);
+            var size = new SIZE(bitmap.Width, bitmap.Height);
+            var src = new POINT(0, 0);
+            var dst = new POINT(position.X, position.Y);
+            var blend = new BLENDFUNCTION { BlendOp = AC_SRC_OVER, SourceConstantAlpha = 255, AlphaFormat = AC_SRC_ALPHA };
+            UpdateLayeredWindow(hwnd, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, ULW_ALPHA);
+        }
+        finally
+        {
+            ReleaseDC(IntPtr.Zero, screenDc);
+            if (hBitmap != IntPtr.Zero) { SelectObject(memDc, old); DeleteObject(hBitmap); }
+            DeleteDC(memDc);
+        }
+    }
+
     [DllImport("user32.dll")]
     public static extern IntPtr GetDC(IntPtr hWnd);
 

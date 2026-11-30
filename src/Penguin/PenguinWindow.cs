@@ -78,7 +78,20 @@ internal sealed class PenguinWindow : Form
         // Pil geçmişi: 30 dakikada bir sessizce kaydet (kalan süre tahmini için). Bir sorgu ~birkaç ms.
         _batteryLog.Tick += (_, _) => Task.Run(() =>
         {
-            try { Features.BatteryHistory.Record(Features.DeviceBattery.ReadAll(CancellationToken.None)); } catch { }
+            try
+            {
+                var devices = Features.DeviceBattery.ReadAll(CancellationToken.None);
+                Features.BatteryHistory.Record(devices);
+                // Düşük pil: %15 altına inen ve şarjda olmayan cihaz için BİR KEZ söyle (şarj edilene kadar tekrar yok).
+                foreach (var d in devices)
+                {
+                    if (d.Percent is not int p) continue;
+                    if (d.Charging || p > 30) { _lowWarned.Remove(d.Name); continue; }
+                    if (p <= 15 && _lowWarned.Add(d.Name))
+                        BeginInvoke(() => Say(L.T($"{d.Name}: şarj %{p} kaldı.", $"{d.Name}: {p}% battery left.")));
+                }
+            }
+            catch { }
         });
         // (başlatma ApplySettings'te: ayar kapalıysa hiç çalışmaz)
         _brain.Start();
@@ -87,7 +100,7 @@ internal sealed class PenguinWindow : Form
 
         _selectionCopier = new Features.SelectionCopier();
         _screenshotCopier = new Features.ScreenshotCopier(this);
-        _screenshotCopier.Copied += () => _brain?.OnClick(); // görüntü panoya gelince penguen zıplasın
+        _screenshotCopier.Copied += () => Say(L.T("Ekran görüntüsü panoda; Ctrl+V ile yapıştır.", "Screenshot copied; paste it with Ctrl+V."));
         ApplySettings();
 
         // Tam ekran algılama: appbar olarak kaydol (yer ayırmadan). Windows, tam ekran bir
@@ -155,6 +168,12 @@ internal sealed class PenguinWindow : Form
     {
         base.OnShown(e);
         _shown = true;
+        if (!_settings.Welcomed)
+        {
+            _settings.Welcomed = true;
+            _settings.Save();
+            BeginInvoke(() => Say(L.T("Merhaba, ben Penguin! Bir şey lazım olursa bana tıkla.", "Hi, I'm Penguin! Click me whenever you need something.")));
+        }
     }
 
     private void ApplySettings()
@@ -266,6 +285,26 @@ internal sealed class PenguinWindow : Form
         if (_settings.RememberPosition) { _settings.PositionX = p.X; _settings.PositionY = p.Y; _settings.Save(); }
     }
 
+    private SpeechBubble? _bubble;
+    private DateTime _lastSearchSay;
+    private readonly HashSet<string> _lowWarned = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Penguenin üstünde kısa bir konuşma balonu gösterir ve penguen bir zıplar.
+    /// Penguen gizliyse / tam ekrandaysa hiçbir şey göstermez. Balon kapanınca tamamen bırakılır.
+    /// </summary>
+    public void Say(string text)
+    {
+        if (!Visible || _userHidden || _fullscreen || string.IsNullOrWhiteSpace(text)) return;
+        if (_bubble is not { IsDisposed: false })
+        {
+            _bubble = new SpeechBubble();
+            _bubble.FormClosed += (_, _) => { _bubble?.Dispose(); _bubble = null; };
+        }
+        _bubble.ShowAbove(Bounds, text, DeviceDpi);
+        _brain?.OnClick();
+    }
+
     /// <summary>Tepsiden "Pengueni yerine getir": görünür yap, varsayılan yere al, öne getir.</summary>
     public void ResetPosition()
     {
@@ -336,6 +375,7 @@ internal sealed class PenguinWindow : Form
             // Kaldırılan programın artıklarını göstermek için Temizlik'i aç (zaten açıksa yeniden tarar).
             if (_cleanerForm is { IsDisposed: false }) { _cleanerForm.Close(); }
             OpenCleaner(app);
+            Say(L.T($"{app.Name} kaldırıldı. Artıklarına bakıyorum.", $"{app.Name} removed. Looking for leftovers."));
         };
         _uninstallForm.FormClosed += (_, _) => { _uninstallForm = null; CollectSoon(); };
         _uninstallForm.Show();
@@ -355,6 +395,8 @@ internal sealed class PenguinWindow : Form
         }
         _updatesForm = new Features.UpdatesForm(_menu!.Icon);
         _updatesForm.WorkingChanged += working => _brain?.SetWorking(working);
+        _updatesForm.Checked += (rec, opt) => Say(rec > 0 ? L.T($"{rec} önerilen güncelleme var.", $"{rec} recommended updates.") : L.T("Her şey güncel!", "Everything is up to date!"));
+        _updatesForm.Installed += (ok, reboot) => Say(reboot ? L.T("Kurdum; bitirmek için yeniden başlat.", "Installed; restart to finish.") : L.T($"{ok} güncelleme kurdum!", $"Installed {ok} updates!"));
         _updatesForm.FormClosed += (_, _) => { _updatesForm = null; CollectSoon(); };
         _updatesForm.Show();
         _updatesForm.Activate();
@@ -393,6 +435,7 @@ internal sealed class PenguinWindow : Form
         }
         _cleanerForm = new Features.CleanerForm(_menu!.Icon, justRemoved);
         _cleanerForm.WorkingChanged += working => _brain?.SetWorking(working);
+        _cleanerForm.Cleaned += bytes => { if (bytes > 0) Say(L.T($"{Features.Cleaner.Format(bytes)} temizledim!", $"Cleaned {Features.Cleaner.Format(bytes)}!")); };
         _cleanerForm.FormClosed += (_, _) => { _cleanerForm = null; CollectSoon(); };
         _cleanerForm.Show();
         _cleanerForm.Activate();
@@ -413,6 +456,11 @@ internal sealed class PenguinWindow : Form
 
         _searchForm = new Features.SearchForm(Bounds, _menu!.Icon);
         _searchForm.WorkingChanged += working => _brain?.SetWorking(working);
+        _searchForm.Finished += n =>
+        {
+            // Her tuşta değil: sadece sonuç varsa ve 15 sn.de bir.
+            if (n > 0 && (DateTime.Now - _lastSearchSay).TotalSeconds > 15) { _lastSearchSay = DateTime.Now; Say(L.T($"Buldum! {n} sonuç", $"Found it! {n} results")); }
+        };
         _searchForm.FormClosed += (_, _) => { _searchForm = null; CollectSoon(); }; // WinForms kendisi Dispose eder
         _searchForm.Show();
         _searchForm.Activate();
@@ -477,6 +525,7 @@ internal sealed class PenguinWindow : Form
             return;
 
         var before = _pos;
+        _bubble?.Close(); // sürüklerken balon arkada kalmasın
 
         Native.ReleaseCapture();
         Native.SendMessage(Handle, Native.WM_NCLBUTTONDOWN, Native.HTCAPTION, IntPtr.Zero); // bırakılana kadar döner
@@ -519,6 +568,7 @@ internal sealed class PenguinWindow : Form
                 _appBarRegistered = false;
             }
             _batteryLog.Dispose();
+            _bubble?.Dispose();
             _selectionCopier?.Dispose();
             _screenshotCopier?.Dispose();
             _menu?.Dispose();

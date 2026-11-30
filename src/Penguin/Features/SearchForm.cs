@@ -40,6 +40,8 @@ internal sealed class SearchForm : Form
 
     /// <summary>Arama başlayınca true, bitince false (penguen "çalışıyor" animasyonu için).</summary>
     public event Action<bool>? WorkingChanged;
+    /// <summary>Arama bitti (sonuç sayısı) — penguen konuşsun diye.</summary>
+    public event Action<int>? Finished;
 
     // Dil değişince pencere yeniden kurulurken arama metni korunur.
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -557,6 +559,7 @@ internal sealed class SearchForm : Form
             : L.T($"{_hits.Count} sonuç{more}, {ms} ms içinde.{where}", $"{_hits.Count} results{more}, in {ms} ms.{where}"));
 
         WorkingChanged?.Invoke(false);
+        Finished?.Invoke(_hits.Count);
     }
 
     // ───────────── Sonuç işlemleri ─────────────

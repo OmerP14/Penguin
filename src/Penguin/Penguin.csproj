@@ -13,6 +13,19 @@
     <!-- Düşük RAM: workstation GC, arka plan GC thread'i yok -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+
+    <!-- Exe ikonu ve sürüm bilgisi (Dosya > Özellikler > Ayrıntılar'da görünür) -->
+    <ApplicationIcon>assets\penguin.ico</ApplicationIcon>
+    <Product>Penguin</Product>
+    <AssemblyTitle>Penguin</AssemblyTitle>
+    <Description>Masaüstü penguen asistanı / desktop penguin assistant</Description>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <!-- Yayın: tek dosya, .pdb yok -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>

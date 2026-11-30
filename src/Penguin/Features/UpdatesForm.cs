@@ -79,6 +79,9 @@ internal sealed class UpdatesForm : Form
     private List<UpdateItem>? _driverUpdates;   // asıl kontrol bittiyse: Windows Update'in önerdiği sürücüler
 
     public event Action<bool>? WorkingChanged;
+    /// <summary>Asıl kontrol bitti (önerilen, isteğe bağlı) ve kurulum bitti (kurulan, yeniden başlatma) — penguen konuşsun diye.</summary>
+    public event Action<int, int>? Checked;
+    public event Action<int, bool>? Installed;
 
     // Dil değişince yeniden kurulma: kurulum / kontrol sürerken yapılmaz; kontrol edildiyse tekrarlanır, sekme korunur.
     public bool CanRecreate => _phase is not (Phase.Checking or Phase.Installing);
@@ -313,6 +316,7 @@ internal sealed class UpdatesForm : Form
 
         _check.Enabled = true;
         _check.Text = L.T("Yeniden kontrol et", "Check again");
+        Checked?.Invoke(recommended.Count, optional.Count);
         _check.Primary = false;
         Relayout();
         UpdateFooter();
@@ -373,6 +377,7 @@ internal sealed class UpdatesForm : Form
                 _sub = (denied ? L.T("Windows güncellemeleri için izin verilmedi. ", "Permission for Windows updates wasn't given. ") : "")
                      + (reboot ? L.T("Bitirmek için bilgisayarı yeniden başlatman gerekiyor; kendim başlatmam.", "Restart the computer to finish; I won't restart it myself.") : L.T("Yeniden başlatmana gerek yok.", "No restart needed."));
                 _check.Enabled = true;
+                Installed?.Invoke(ok, reboot);
                 _header.Invalidate();
                 UpdateFooter();
                 _canvas.Invalidate();
