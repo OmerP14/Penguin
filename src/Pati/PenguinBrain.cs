@@ -8,13 +8,14 @@ namespace Pati;
 ///   Uyuyor ──(tıklama / 10-20 dk sonra)──► Oturuyor
 ///   Oturuyor ──(2 dk etkileşim yok)──► Uyuyor
 ///   Herhangi ──(tıklama)──► Mutlu (zıplar) ──► Oturuyor
+///   İş yapıyor (arama vb.) ──► yerinde paytaklama ──(bitti)──► Mutlu ──► Oturuyor
 ///
 /// Tek bir animasyon timer'ı (8 FPS) vardır. Uyurken o timer DURUR; uyandırmayı
 /// tek seferlik uzun aralıklı ayrı bir timer yapar → uyurken CPU %0.
 /// </summary>
 internal sealed class PenguinBrain : IDisposable
 {
-    private enum State { Sitting, Happy, Sleeping }
+    private enum State { Sitting, Happy, Sleeping, Working }
 
     private const int Fps = 8;
     private const int SleepAfterMs = 2 * 60 * 1000;        // 2 dk etkileşim yok → uyku
@@ -70,12 +71,33 @@ internal sealed class PenguinBrain : IDisposable
             _stillSince = Environment.TickCount64; // taşındı → uyku sayacı baştan
     }
 
+    private bool _working;
+
+    /// <summary>Bir iş (arama, tarama…) başladı/bitti. Çalışırken yerinde paytaklar, bitince zıplar.</summary>
+    public void SetWorking(bool working)
+    {
+        if (working == _working)
+            return;
+        _working = working;
+
+        if (working)
+        {
+            _wakeTimer.Stop();
+            Enter(State.Working);
+            _animTimer.Start();
+        }
+        else if (_state == State.Working)
+        {
+            Enter(State.Happy); // iş bitti!
+        }
+    }
+
     // ───────────── Durumlar ─────────────
 
     private void WakeUp()
     {
         _wakeTimer.Stop();
-        Enter(State.Sitting);
+        Enter(_working ? State.Working : State.Sitting); // iş sürüyorsa paytaklamaya dön
         _animTimer.Start();
     }
 
@@ -96,6 +118,7 @@ internal sealed class PenguinBrain : IDisposable
             case State.Sitting: TickSitting(); break;
             case State.Happy: TickHappy(); break;
             case State.Sleeping: TickSleeping(); break;
+            case State.Working: Render(); break; // iş bitene kadar paytakla, uyuma
         }
     }
 
@@ -120,7 +143,7 @@ internal sealed class PenguinBrain : IDisposable
         int total = Sprites.FrameCount(Anim.Happy) * 2 * 2;
         if (_tick >= total)
         {
-            Enter(State.Sitting);
+            Enter(_working ? State.Working : State.Sitting); // iş sürüyorsa paytaklamaya dön
             return;
         }
         Render();
@@ -146,6 +169,7 @@ internal sealed class PenguinBrain : IDisposable
         {
             State.Sitting => _sprites.Get(Anim.Idle, _blinkTicks > 0 ? 3 : IdleSequence[(_tick / 3) % IdleSequence.Length]),
             State.Happy => _sprites.Get(Anim.Happy, (_tick / 2) % Sprites.FrameCount(Anim.Happy)),
+            State.Working => _sprites.Get(Anim.Walk, _tick % Sprites.FrameCount(Anim.Walk)),
             _ => _sprites.Get(Anim.Sleep, (_tick / 4) % Sprites.FrameCount(Anim.Sleep)),
         };
         _window.Draw(bmp);

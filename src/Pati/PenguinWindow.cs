@@ -111,6 +111,35 @@ internal sealed class PenguinWindow : Form
         UpdateVisibility();
     }
 
+    private Features.SearchForm? _searchForm;
+
+    /// <summary>Arama penceresini açar (zaten açıksa öne getirir).</summary>
+    public void OpenSearch()
+    {
+        if (_searchForm is { IsDisposed: false })
+        {
+            if (_searchForm.WindowState == FormWindowState.Minimized)
+                _searchForm.WindowState = FormWindowState.Normal;
+            _searchForm.Activate();
+            return;
+        }
+
+        _searchForm = new Features.SearchForm(Bounds, _menu!.Icon);
+        _searchForm.WorkingChanged += working => _brain?.SetWorking(working);
+        _searchForm.FormClosed += (_, _) =>
+        {
+            _searchForm = null; // WinForms kapanınca kendisi Dispose eder
+            // Pencere tamamen bırakıldıktan sonra belleği bir kez toplayıp Windows'a geri ver.
+            BeginInvoke(() =>
+            {
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+                GC.WaitForPendingFinalizers(); // COM nesneleri (arama) serbest kalsın
+            });
+        };
+        _searchForm.Show();
+        _searchForm.Activate();
+    }
+
     /// <summary>Kullanıcının gizle/göster isteği (menü veya tepsi ikonundan).</summary>
     public void SetUserHidden(bool hidden)
     {

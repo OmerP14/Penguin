@@ -46,8 +46,9 @@ Herhangi ──(tıklama)──► Menü açılır (penguen "happy" animasyonu)
 ## 4. Menü (penguene sol tık)
 
 1. **🔍 Dosya bul** — küçük bir arama kutusu açılır.
-   - **Windows Search dizini** kullanılır (OLE DB: `Provider=Search.CollatorDSO`, `SystemIndex`). Diski kendimiz taramıyoruz → anında sonuç, sıfır yük.
-   - Dizin kapalıysa yedek: sadece Masaüstü / Belgeler / İndirilenler'de `Directory.EnumerateFiles` (iptal edilebilir, arka plan thread'inde).
+   - **Windows Search dizini** kullanılır (`Provider=Search.CollatorDSO`, `SystemIndex`). `System.Data.OleDb` NuGet paketi gerektirdiği için Windows'un içindeki **ADO COM** bileşeniyle (`ADODB.Connection`, `dynamic`) sorgulanır. Yol için `System.ItemUrl` kullanılır (`ItemPathDisplay` yerelleştirilmiş gelir: "C:\Kullanıcılar\…"); tarihler UTC gelir, yerel saate çevrilir.
+   - Dizin geride kalabildiği için (bu bilgisayarda günlerce yeni klasörleri indekslemediği görüldü) **her aramada ek olarak** Masaüstü / Belgeler / İndirilenler hızlıca taranır (arka plan thread'i, iptal edilebilir, `node_modules`/`.git`/`bin`/`obj` vb. atlanır, en çok 500 sonuç). Dizin kapalıysa sadece bu tarama kullanılır. Sadece kullanıcı arama yapınca çalışır.
+   - Eşleşme: büyük-küçük harf ve Türkçe I/İ/ı duyarsız, birden çok kelime = hepsi adda geçmeli.
    - Sonuç listesi: çift tık → dosyayı aç, sağ tık → "Klasörde göster" (`explorer /select,`).
 2. **🧹 Artık dosya temizliği (ANA ÖZELLİK)** — Kaldırılan programların geride bıraktığı çöpleri bulur. Örnek: Unity kaldırıldı ama `%APPDATA%\Unity`, `%LOCALAPPDATA%\Unity\cache`, `%PROGRAMDATA%\Unity` gibi klasörler duruyor → bunları bulur. **Kullanıcının kendi projelerine / dosyalarına asla dokunmaz.**
    Önce **tarar ve gösterir**, kullanıcı onaylamadan **hiçbir şey silinmez**.
@@ -150,7 +151,7 @@ pati/
 - [x] **Aşama 1 — İskelet:** Boş WinForms projesi, kenarlıksız şeffaf pencere, ekranın altında duran tek bir sabit penguen resmi. RAM ölçümü. ✅ Ölçüm: ~7,7 MB RAM, boşta %0 CPU. (Sürükleme de burada eklendi.)
 - [x] **Aşama 2 — Canlanma:** Sprite animasyonu, oturma, uyuma, tıklayınca zıplama, sürükleme (rastgele yürüme yok). Uyurken timer'ın durduğunu doğrula (CPU %0). ✅ Ölçüm: ~11 MB RAM, uyurken %0 CPU.
 - [x] **Aşama 3 — Menü + tepsi ikonu:** Sol tık menüsü, sistem tepsisi ikonu, Çıkış. Tam ekran uygulamada penguenin gizlenip durması. ✅ Ölçüm: ~7 MB RAM.
-- [ ] **Aşama 4 — Dosya bul:** Windows Search ile arama penceresi.
+- [x] **Aşama 4 — Dosya bul:** Windows Search ile arama penceresi. ✅ Ölçüm: boşta ~8,7 MB, arama penceresi açıkken ~17 MB, kapanınca geri iner.
 - [ ] **Aşama 5a — Artık tarama:** Yüklü program listesi + artık adaylarını bulma ve listeleme (henüz silme YOK). Kullanıcı listeyi kontrol eder, yanlış eşleşmeler düzeltilir.
 - [ ] **Aşama 5b — Onaylı temizlik:** Çöp Kutusu'na gönderme, temp, log. Güvenlik kuralları test edilir (sahte bir Unity projesi klasörüyle korumanın çalıştığı denenir).
 - [ ] **Aşama 5c — Cihaz şarjları:** Kablosuz cihazların pil yüzdesi listesi (Bluetooth, SetupAPI).

@@ -22,7 +22,7 @@ internal sealed class PenguinMenu : IDisposable
 
         // ── Penguen menüsü ──
         _menu.ShowImageMargin = false;
-        _menu.Items.Add(Soon("🔍  Dosya bul"));
+        _menu.Items.Add("🔍  Dosya bul", null, (_, _) => _window.OpenSearch());
         _menu.Items.Add(Soon("🧹  Artık dosya temizliği"));
         _menu.Items.Add(Soon("🔋  Cihaz şarjları"));
         _menu.Items.Add(Soon("🔄  Güncellemeler"));
@@ -51,6 +51,9 @@ internal sealed class PenguinMenu : IDisposable
         };
         _tray.Visible = true;
     }
+
+    /// <summary>Pati'nin pencerelerinde kullanılan penguen ikonu.</summary>
+    public Icon Icon => _icon;
 
     /// <summary>Menüyü penguenin hemen üstünde açar.</summary>
     public void ShowAbove(Rectangle penguinBounds)
