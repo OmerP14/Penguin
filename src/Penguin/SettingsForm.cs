@@ -107,8 +107,8 @@ internal sealed class SettingsForm : Form
         if (!Installer.IsInstalled)
             AddButton(
                 L.T("Bilgisayara kur", "Install on this computer"),
-                L.T("Başlat menüsüne eklenir ve Windows'un Yüklü uygulamalar listesinde görünür. Şu an exe nerede duruyorsa oradan çalışıyor.",
-                    "Adds Penguin to the Start menu and to Windows' installed apps. Right now it runs from wherever the exe is."),
+                L.T("Normalde exe açılınca kendiliğinden kurulur; bu sefer kurulamadı. Başlat menüsüne ve Windows'un Yüklü uygulamalar listesine ekler.",
+                    "Normally the exe installs itself when opened; this time it couldn't. Adds Penguin to the Start menu and Windows' installed apps."),
                 L.T("Kur", "Install"), primary: true, InstallClicked);
         else
             AddButton(

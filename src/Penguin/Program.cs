@@ -28,6 +28,17 @@ internal static class Program
         catch (AbandonedMutexException) { acquired = true; }
         if (!acquired) return 0;
 
+#if !DEBUG
+        // Exe'ye çift tıklamak = kurulum. Kurulum klasörü dışından açıldıysa kendini oraya kopyalar
+        // (eski sürüm varsa üstüne yazar), kurulu kopyayı başlatır ve çıkar. Kurulamazsa olduğu yerden çalışır.
+        if (!Installer.RunningFromInstallDir && Installer.Install(out _))
+        {
+            single.ReleaseMutex();
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Installer.InstalledExe, "--bekle") { UseShellExecute = true })?.Dispose();
+            return 0;
+        }
+#endif
+
         ApplicationConfiguration.Initialize();
         Application.Run(new PenguinWindow());
         single.ReleaseMutex();
