@@ -4,7 +4,7 @@ Windows masaüstünde, görev çubuğunun üstünde yaşayan küçük bir pengue
 
 ![Penguen ve konuşma balonları](docs/images/penguin.png)
 
-- **Neredeyse sıfır kaynak:** uyurken ~3 MB bellek, boştayken %0 CPU, tek dosya ~600 KB
+- **Neredeyse sıfır kaynak:** uyurken ~1-3 MB bellek, boştayken %0 CPU, tek dosya ~620 KB
 - **Tamamen yerel:** İnternete sadece sen "Güncellemeleri kontrol et" dediğinde bağlanır
 - **Güvenli:** Senin onayın olmadan hiçbir şeyi silmez; sistem dosyalarına ve projelerine dokunmaz
 - **Türkçe / English**
@@ -32,11 +32,24 @@ Windows masaüstünde, görev çubuğunun üstünde yaşayan küçük bir pengue
 ## Penguen
 
 - Tıklayınca zıplar ve menüyü açar; sürükleyip istediğin yere koyabilirsin, yerini hatırlar.
-- 1 dakika dokunulmazsa kendi yerinde kendini eğlendirir: kulaklıkla müzik dinler, kitap okur, kod yazar, öpücük atar ya da küçük mor arkadaşı ziyarete gelir.
-- 2 dakika dokunulmazsa uyur; uyurken hiçbir şey çalışmaz (CPU %0).
+- 1 dakika dokunulmazsa kendi yerinde kendini eğlendirir (aşağıya bak); 2. dakikada uyur.
+- Uyurken hiçbir şey çalışmaz (CPU %0, ~1-3 MB bellek).
 - Oyun ya da tam ekran video açınca kaybolur, çıkınca geri gelir.
 - Bir iş bitince küçük bir balonla haber verir ("1,2 GB temizledim!").
 - Saatin yanındaki tepsi ikonundan gizleyip gösterebilir, kaybolursa "Penguin'i yerine getir" diyebilirsin.
+
+### Boş kalınca neler yapar?
+
+![Eğlence animasyonları](docs/images/animations.png)
+
+1 dakika dokunmazsan aşağıdakilerden birini rastgele yapar (aynısı art arda gelmez). Hepsi kendi yerinde olur, penguen yerinden kıpırdamaz; tıklarsan hemen biter.
+
+| | | |
+|---|---|---|
+| 🎧 Kulaklıkla müzik dinler | 📖 Kitap okur, sayfa çevirir | 💻 Kod yazar (`</>`) |
+| 💋 Öpücük atar | 💜 Mor arkadaşı ziyarete gelir | 🐾 Paytak paytak sağa sola yürür |
+| 🕺 Dans eder | 🤧 Hapşırır | 🐟 Balık yer |
+| 🫧 Sakız balonu şişirir… patlar | ⛄ Kartopu jonglörlüğü yapar | 😴 2. dakikada uyur |
 
 ## Güvenlik
 
@@ -80,6 +93,6 @@ C# / .NET 10, WinForms (WPF/Electron/WebView yok), NuGet paketi yok. Penguen ve 
 
 **Penguin** is a tiny pixel-art penguin that lives above your Windows taskbar. Click it to find files, clean up leftovers from uninstalled programs, temporary files and old caches, uninstall programs (with their own uninstaller, then remove what they left behind), see the battery of wireless devices (Razer receivers and Bluetooth, with charge-time estimates), and install Windows, driver and program updates.
 
-It uses about 3 MB of memory while asleep, 0% CPU when idle, and ships as a single ~600 KB exe. When left alone for a minute it entertains itself in place: listens to music, reads, codes, blows a kiss or gets a visit from a small purple friend. It only goes online when you press "Check for updates", never deletes anything without your approval, and never touches system folders, your personal folders or your projects. The UI is available in Turkish and English (Settings → Language).
+It uses about 1-3 MB of memory while asleep, 0% CPU when idle, and ships as a single ~620 KB exe. When left alone for a minute it entertains itself in place: music, reading, coding, a kiss, a visit from a small purple friend, waddling around, dancing, sneezing, eating a fish, bubble gum or juggling snowballs. It only goes online when you press "Check for updates", never deletes anything without your approval, and never touches system folders, your personal folders or your projects. The UI is available in Turkish and English (Settings → Language).
 
 **[Download the latest Penguin.exe](https://github.com/OmerP14/pati/releases/latest)** and double-click it. Requires Windows 10/11 and the .NET 10 Desktop Runtime. Or build with the `dotnet publish` command above. Just run the exe and it installs itself: it copies itself to `%LOCALAPPDATA%\Programs\Penguin`, adds a Start menu shortcut and an entry in Windows' installed apps (no admin needed). Uninstall from Settings or from Windows Settings › Apps.

@@ -6,7 +6,7 @@ namespace Penguin;
 /// Penguenin durum makinesi. Penguen kendi kendine YÜRÜMEZ; kullanıcı nereye koyduysa orada kalır.
 ///
 ///   Uyuyor ──(tıklama / 10-20 dk sonra)──► Oturuyor
-///   Oturuyor ──(1 dk etkileşim yok)──► Eğleniyor (müzik / kitap / kod / öpücük / arkadaş, birkaç sn) ──► Oturuyor
+///   Oturuyor ──(1 dk etkileşim yok)──► Eğleniyor (müzik, kitap, kod, öpücük, arkadaş, gezinti, dans, hapşırma, balık, sakız, jonglör; birkaç sn) ──► Oturuyor
 ///   Oturuyor ──(2 dk etkileşim yok)──► Uyuyor
 ///   Herhangi ──(tıklama)──► Mutlu (bir kez zıplar) ──► Oturuyor
 ///   İş yapıyor (arama vb.) ──► yerinde paytaklama ──(bitti)──► Mutlu ──► Oturuyor
@@ -18,7 +18,7 @@ namespace Penguin;
 internal sealed class PenguinBrain : IDisposable
 {
     private enum State { Sitting, Happy, Sleeping, Working, Fun }
-    private enum Fun { Music, Read, Code, Kiss, Friend }
+    private enum Fun { Music, Read, Code, Kiss, Friend, Wander, Dance, Sneeze, Fish, Gum, Juggle }
 
     private const int Fps = 8;
     private const int SleepAfterMs = 2 * 60 * 1000;        // 2 dk etkileşim yok → uyku
@@ -28,9 +28,26 @@ internal sealed class PenguinBrain : IDisposable
     private const int FallAsleepTicks = 4 * Fps;           // uykuya dalarken ~4 sn Zzz, sonra timer durur
 
     private static readonly int[] IdleSequence = { 0, 1, 2, 1 }; // nefes alma
-    private static readonly int[] ReadSequence = { 0, 1, 0, 1, 0, 3, 0, 1, 2, 2, 0, 1, 0, 1, 3, 0 }; // okur, göz kırpar, sayfa çevirir
-    private static readonly int[] KissSequence = { 0, 0, 1, 2, 3, 3, 0, 0, 1, 2, 3, 3 };
-    private static readonly int[] FriendSequence = { 0, 0, 1, 1, 1, 2, 3, 2, 3, 2, 3, 1, 1, 0, 0 }; // gelir, kalp atarlar, gider
+    /// <summary>
+    /// Eğlence animasyonları: hangi sprite satırı, hangi kare sırası, her kare kaç tick (8 tick = 1 sn).
+    /// Kare −1 = düz oturan kare. Hepsi penguenin kendi karesinin içinde oynar; pencere hiç kıpırdamaz.
+    /// </summary>
+    private static readonly Dictionary<Fun, (Anim Anim, int[] Frames, int Ticks)> FunTable = new()
+    {
+        [Fun.Music] = (Anim.Music, Repeat(new[] { 0, 1, 2, 3 }, 5), 3),                              // kulaklıkla sallanır
+        [Fun.Read] = (Anim.Read, new[] { 0, 1, 0, 1, 0, 3, 0, 1, 2, 2, 0, 1, 0, 1, 3, 0 }, 4),          // okur, göz kırpar, sayfa çevirir
+        [Fun.Code] = (Anim.Code, new[] { 0, 0, 0, 1, 1, 1 }.Concat(Repeat(new[] { 2, 3 }, 9)).ToArray(), 2), // "<", "</", "</>" + tuşlara basar
+        [Fun.Kiss] = (Anim.Kiss, new[] { 0, 0, 1, 2, 3, 3, 0, 0, 1, 2, 3, 3 }, 3),                     // öpücük
+        [Fun.Friend] = (Anim.Friend, new[] { 0, 0, 1, 1, 1, 2, 3, 2, 3, 2, 3, 1, 1, 0, 0 }, 4),        // mor arkadaş gelir, kalp, gider
+        [Fun.Wander] = (Anim.Wander, new[] { -1, 0, 1, 2, 3, 3, 3, 2, 1, 0, -1, -1, 4, 5, 6, 7, 7, 7, 6, 5, 4, -1 }, 3), // paytak paytak sola, sağa
+        [Fun.Dance] = (Anim.Dance, Repeat(new[] { 0, 1, 2, 3 }, 4), 3),                              // dans
+        [Fun.Sneeze] = (Anim.Sneeze, new[] { -1, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3, -1 }, 3),       // hapşu!
+        [Fun.Fish] = (Anim.Fish, new[] { 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3 }, 3),             // balık yer
+        [Fun.Gum] = (Anim.Gum, new[] { -1, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3 }, 3),           // sakız balonu patlar
+        [Fun.Juggle] = (Anim.Juggle, Repeat(new[] { 0, 1, 2, 3, 4, 5 }, 4), 2),                      // kartopu jonglörlüğü
+    };
+
+    private static int[] Repeat(int[] seq, int times) => Enumerable.Repeat(seq, times).SelectMany(s => s).ToArray();
 
     private readonly PenguinWindow _window;
     private Sprites _sprites => _window.Sprites; // boyut değişince yeni kareler gelir
@@ -208,14 +225,7 @@ internal sealed class PenguinBrain : IDisposable
         Render();
     }
 
-    private int FunTicks => _fun switch
-    {
-        Fun.Music => 7 * Fps,
-        Fun.Read => ReadSequence.Length * 4,
-        Fun.Code => 6 * Fps,
-        Fun.Kiss => KissSequence.Length * 3,
-        _ => FriendSequence.Length * 4,
-    };
+    private int FunTicks => FunTable[_fun].Frames.Length * FunTable[_fun].Ticks;
 
     private void TickFun()
     {
@@ -248,15 +258,12 @@ internal sealed class PenguinBrain : IDisposable
         _window.Draw(bmp);
     }
 
-    private IntPtr FunFrame() => _fun switch
+    private IntPtr FunFrame()
     {
-        Fun.Music => _sprites.Get(Anim.Music, (_tick / 3) % 4),
-        Fun.Read => _sprites.Get(Anim.Read, ReadSequence[Math.Min(_tick / 4, ReadSequence.Length - 1)]),
-        // Önce "<", "</" yazılır, sonra "</>" tamamken kanatlar sırayla tuşlara basar.
-        Fun.Code => _sprites.Get(Anim.Code, _tick < 6 ? 0 : _tick < 12 ? 1 : 2 + (_tick / 2) % 2),
-        Fun.Kiss => _sprites.Get(Anim.Kiss, KissSequence[Math.Min(_tick / 3, KissSequence.Length - 1)]),
-        _ => _sprites.Get(Anim.Friend, FriendSequence[Math.Min(_tick / 4, FriendSequence.Length - 1)]),
-    };
+        var (anim, frames, ticks) = FunTable[_fun];
+        int frame = frames[Math.Min(_tick / ticks, frames.Length - 1)];
+        return frame < 0 ? _sprites.Get(Anim.Idle, 0) : _sprites.Get(anim, frame);
+    }
 
     public void Dispose()
     {

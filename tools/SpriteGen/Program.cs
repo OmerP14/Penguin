@@ -221,9 +221,143 @@ Bitmap Friend(Bitmap src, bool _)
     return b;
 }
 
-// ───────────── Sheet ─────────────
-Bitmap[][] rows = baseRows.Concat(new[] { music, read, code, kiss, friend }).ToArray();
-using var sheet = new Bitmap(F * 4, F * rows.Length, PixelFormat.Format32bppArgb);
+var walk = baseRows[1];
+var happy = baseRows[3];
+
+// ───────────── Gezinti: kendi karesinin içinde paytak paytak sola gider, bakınır, sağa gider, döner ─────────────
+// Pencere kıpırdamaz; penguen 40×40 karenin içinde en fazla 5 px kayar.
+var wander = new[]
+{
+    Shift(Copy(walk[0]), -2, 0), Shift(Copy(walk[2]), -4, 0), Shift(Copy(walk[0]), -5, 0), Shift(Copy(idle[3]), -5, 0),
+    Shift(Copy(walk[0]), 2, 0), Shift(Copy(walk[2]), 4, 0), Shift(Copy(walk[0]), 5, 0), Shift(Copy(idle[3]), 5, 0),
+};
+
+// ───────────── Dans: kanatlar havada, sağa sola zıplar, yıldızlar parlar ─────────────
+var STAR = Color.FromArgb(255, 214, 92);
+var dance = new Bitmap[4];
+(int src, int dx, (int x, int y)[] stars)[] dancePlan =
+{
+    (1, -2, new[] { (1, 3) }), (0, 0, new[] { (34, 6) }), (1, 2, new[] { (35, 2) }), (0, 0, new[] { (2, 8) }),
+};
+for (int i = 0; i < 4; i++)
+{
+    var f = Shift(Copy(happy[dancePlan[i].src == 1 ? 1 : 0]), dancePlan[i].dx, 0);
+    var l = Layer();
+    foreach (var (x, y) in dancePlan[i].stars) Glyph(l, StarGlyph, x, y, STAR);
+    Outline(l, OUTLINE);
+    Over(f, l);
+    dance[i] = f;
+}
+
+// ───────────── Hapşırma: gözler kısılır, nefes çeker, HAPŞU!, sersemler ─────────────
+var sneeze = new Bitmap[4];
+for (int i = 0; i < 4; i++)
+{
+    int by = i == 2 ? 1 : 0;
+    var f = Copy(idle[by]);
+    Eyes(f, by, i == 3 ? "blink" : "squint");
+    if (i == 1) f = Shift(f, 0, -1); // nefes çekerken başını kaldırır
+    var l = Layer();
+    if (i == 2) // hapşu: gagadan damlacıklar saçılır
+    {
+        var drop = Color.FromArgb(170, 220, 255);
+        foreach (var (x, y) in new[] { (25, 14), (28, 12), (31, 15), (27, 18), (30, 9), (34, 13), (12, 13), (9, 16) })
+            Glyph(l, DotGlyph, x, y, drop);
+    }
+    if (i == 3) Glyph(l, DropGlyph, 30, 5, Color.FromArgb(150, 205, 255)); // ter damlası
+    Outline(l, OUTLINE);
+    Over(f, l);
+    sneeze[i] = f;
+}
+
+// ───────────── Balık yeme: balığı gagasına götürür, ısırır, yutar, karnını sever ─────────────
+var fish = new Bitmap[4];
+for (int i = 0; i < 4; i++)
+{
+    var f = Copy(i == 0 ? idle[0] : happy[0]);
+    if (i > 0) Eyes(f, i == 0 ? 0 : 2, "happy");
+    var l = Layer();
+    var scale = Color.FromArgb(140, 186, 222);
+    if (i == 0) { Glyph(l, FishGlyph, 21, 15, scale); }
+    if (i == 1) { Glyph(l, FishTailGlyph, 25, 16, scale); }
+    if (i == 3) Glyph(l, HeartGlyph, 30, 4, HEART);
+    if (i == 2) // yanaklar şiş: ağzı dolu
+    {
+        using var g = Graphics.FromImage(f);
+        using var c = new SolidBrush(CHEEK);
+        g.FillRectangle(c, 11, 17, 4, 2);
+        g.FillRectangle(c, 26, 17, 4, 2);
+    }
+    Outline(l, OUTLINE);
+    Over(f, l);
+    if (i == 0) // balığın gözü
+        f.SetPixel(23, 16, EYE);
+    fish[i] = f;
+}
+
+// ───────────── Sakız balonu: pembe balon büyür, büyür… PATLAR, yüzüne yapışır ─────────────
+var gum = new Bitmap[4];
+var GUM = Color.FromArgb(255, 150, 200);
+for (int i = 0; i < 4; i++)
+{
+    var f = Copy(idle[0]);
+    if (i == 3) Eyes(f, 0, "squint");
+    var l = Layer();
+    using (var g = Graphics.FromImage(l))
+    {
+        g.SmoothingMode = SmoothingMode.None;
+        using var b = new SolidBrush(GUM);
+        using var hi = new SolidBrush(Color.FromArgb(255, 214, 236));
+        int r = i switch { 0 => 2, 1 => 4, 2 => 7, _ => 0 };
+        if (r > 0)
+        {
+            g.FillEllipse(b, 20 - r, 17 - r / 2, r * 2 + 1, r * 2 + 1);
+            g.FillRectangle(hi, 20 - r / 2, 18 - r / 2, Math.Max(1, r / 3), Math.Max(1, r / 3));
+        }
+        else // patladı: yüze yapışan parçalar
+        {
+            foreach (var (x, y, w, h) in new[] { (17, 15, 7, 3), (13, 18, 3, 2), (25, 18, 3, 2), (15, 11, 2, 2), (24, 10, 2, 2), (20, 19, 2, 2) })
+                g.FillRectangle(b, x, y, w, h);
+        }
+    }
+    Outline(l, OUTLINE);
+    Over(f, l);
+    gum[i] = f;
+}
+
+// ───────────── Kartopu jonglörlüğü: üç kartopu başının üstünde döner, gözleri topları izler ─────────────
+var juggle = new Bitmap[6];
+(int x, int y)[] arc = { (3, 14), (5, 6), (12, 1), (25, 1), (32, 6), (34, 14) };
+for (int i = 0; i < 6; i++)
+{
+    var f = Copy(idle[0]);
+    Eyes(f, 0, "up");
+    var l = Layer();
+    foreach (int k in new[] { 0, 2, 4 })
+        Glyph(l, BallGlyph, arc[(i + k) % 6].x, arc[(i + k) % 6].y, Color.FromArgb(240, 248, 255));
+    Outline(l, OUTLINE);
+    Over(f, l);
+    juggle[i] = f;
+}
+
+// ───────────── README vitrini: her eğlence animasyonundan bir kare (docs/images/animations.png) ─────────────
+{
+    Bitmap[] show = { music[1], read[2], code[2], kiss[2], friend[2], wander[2], dance[0], sneeze[2], fish[0], gum[2], juggle[0], happy[2] };
+    const int Z = 4, Cols = 6;
+    using var vit = new Bitmap(F * Z * Cols, F * Z * ((show.Length + Cols - 1) / Cols), PixelFormat.Format32bppArgb);
+    using (var g = Graphics.FromImage(vit))
+    {
+        g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        for (int i = 0; i < show.Length; i++)
+            g.DrawImage(show[i], new Rectangle(i % Cols * F * Z, i / Cols * F * Z, F * Z, F * Z));
+    }
+    vit.Save(Path.Combine(root, "docs", "images", "animations.png"), ImageFormat.Png);
+}
+
+// ───────────── Sheet (satır başına en fazla 8 kare) ─────────────
+Bitmap[][] rows = baseRows.Concat(new[] { music, read, code, kiss, friend, wander, dance, sneeze, fish, gum, juggle }).ToArray();
+using var sheet = new Bitmap(F * 8, F * rows.Length, PixelFormat.Format32bppArgb);
 using (var g = Graphics.FromImage(sheet))
 {
     g.CompositingMode = CompositingMode.SourceCopy;
@@ -315,6 +449,18 @@ void Eyes(Bitmap f, int by, string style)
                 f.SetPixel(x, ey + 4, BELLY); f.SetPixel(x + 3, ey + 4, BELLY);
                 f.SetPixel(x + 1, ey + 2, SHINE);
                 break;
+            case "squint": // > <  (sıkıca kapalı)
+                bool left = x == 14;
+                for (int k = 0; k < 3; k++) f.SetPixel(left ? x + k : x + 2 - k, ey + k, EYE);
+                f.SetPixel(left ? x + 1 : x + 1, ey + 3, EYE);
+                f.SetPixel(left ? x : x + 2, ey + 4, EYE);
+                break;
+            case "up": // yukarı bakar
+                for (int yy = ey; yy <= ey + 2; yy++)
+                    for (int xx = x; xx <= x + 3; xx++) f.SetPixel(xx, yy, EYE);
+                f.SetPixel(x, ey, BELLY); f.SetPixel(x + 3, ey, BELLY);
+                f.SetPixel(x + 1, ey + 1, SHINE);
+                break;
             case "blink":
                 for (int xx = x; xx <= x + 2; xx++) f.SetPixel(xx, ey + 2, EYE);
                 break;
@@ -339,4 +485,10 @@ partial class Program
     static readonly string[] SlashGlyph = { "..#", "..#", ".#.", "#..", "#.." };
     static readonly string[] GreaterGlyph = { "#..", ".#.", "..#", ".#.", "#.." };
     static readonly string[] HeartGlyph = { ".#.#.", "#####", ".###.", "..#.." };
+    static readonly string[] StarGlyph = { "..#..", ".###.", "#####", ".###.", "..#.." };
+    static readonly string[] DotGlyph = { "##", "##" };
+    static readonly string[] DropGlyph = { ".#.", "###", "###", ".#." };
+    static readonly string[] BallGlyph = { ".##.", "####", "####", ".##." };
+    static readonly string[] FishGlyph = { ".#####.#", "########", "########", ".#####.#" };   // baş solda (gagada), kuyruk sağda
+    static readonly string[] FishTailGlyph = { "##.#", "####", "####", "##.#" };
 }

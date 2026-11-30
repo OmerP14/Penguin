@@ -4,7 +4,7 @@ using System.Drawing.Imaging;
 namespace Penguin;
 
 /// <summary>Sprite sheet'teki satırlar (yukarıdan aşağı).</summary>
-internal enum Anim { Idle = 0, Walk = 1, Sleep = 2, Happy = 3, Music = 4, Read = 5, Code = 6, Kiss = 7, Friend = 8 }
+internal enum Anim { Idle = 0, Walk = 1, Sleep = 2, Happy = 3, Music = 4, Read = 5, Code = 6, Kiss = 7, Friend = 8, Wander = 9, Dance = 10, Sneeze = 11, Fish = 12, Gum = 13, Juggle = 14 }
 
 /// <summary>
 /// penguin.png sprite sheet'ini (exe'ye gömülü) açılışta bir kez yükler, tüm kareleri
@@ -16,7 +16,7 @@ internal sealed class Sprites : IDisposable
     public const int FrameSize = 40;
 
     /// <summary>Her animasyonun kare sayısı (Anim sırasıyla).</summary>
-    private static readonly int[] FrameCounts = { 4, 4, 2, 4, 4, 4, 4, 4, 4 };
+    private static readonly int[] FrameCounts = { 4, 4, 2, 4, 4, 4, 4, 4, 4, 8, 4, 4, 4, 4, 6 };
 
     private readonly IntPtr[][] _frames;   // [anim][kare]
 
