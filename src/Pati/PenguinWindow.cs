@@ -63,6 +63,13 @@ internal sealed class PenguinWindow : Form
         _origBitmap = Native.SelectObject(_memDc, _sprites.Get(Anim.Idle, 0));
 
         _brain = new PenguinBrain(this);
+
+        // Pil geçmişi: 30 dakikada bir sessizce kaydet (kalan süre tahmini için). Bir sorgu ~birkaç ms.
+        _batteryLog.Tick += (_, _) => Task.Run(() =>
+        {
+            try { Features.BatteryHistory.Record(Features.DeviceBattery.ReadAll(CancellationToken.None)); } catch { }
+        });
+        _batteryLog.Start();
         _brain.Start();
 
         _menu = new PenguinMenu(this);
@@ -127,6 +134,7 @@ internal sealed class PenguinWindow : Form
     // ───────────── Ayarlar ve kopyalama özellikleri ─────────────
 
     private Settings _settings = new();
+    private readonly System.Windows.Forms.Timer _batteryLog = new() { Interval = 30 * 60 * 1000 };
     private Features.SelectionCopier? _selectionCopier;
     private Features.ScreenshotCopier? _screenshotCopier;
     private SettingsForm? _settingsForm;
@@ -167,6 +175,23 @@ internal sealed class PenguinWindow : Form
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers(); // COM nesneleri (arama) serbest kalsın
     });
+
+    private Features.DevicesForm? _devicesForm;
+
+    /// <summary>Cihaz şarjları penceresini açar (zaten açıksa öne getirip yeniler).</summary>
+    public void OpenDevices()
+    {
+        if (_devicesForm is { IsDisposed: false })
+        {
+            _devicesForm.Activate();
+            return;
+        }
+        _devicesForm = new Features.DevicesForm(Bounds, _menu!.Icon);
+        _devicesForm.WorkingChanged += working => _brain?.SetWorking(working);
+        _devicesForm.FormClosed += (_, _) => { _devicesForm = null; CollectSoon(); };
+        _devicesForm.Show();
+        _devicesForm.Activate();
+    }
 
     private Features.CleanerForm? _cleanerForm;
 
@@ -226,10 +251,12 @@ internal sealed class PenguinWindow : Form
         {
             Show();
             _brain?.Resume();
+            _batteryLog.Start();
         }
         else
         {
             _brain?.Pause();
+            _batteryLog.Stop(); // gizliyken / tam ekranda hiçbir şey çalışmasın
             Hide();
         }
     }
@@ -304,6 +331,7 @@ internal sealed class PenguinWindow : Form
                 Native.SHAppBarMessage(Native.ABM_REMOVE, ref abd);
                 _appBarRegistered = false;
             }
+            _batteryLog.Dispose();
             _selectionCopier?.Dispose();
             _screenshotCopier?.Dispose();
             _menu?.Dispose();
