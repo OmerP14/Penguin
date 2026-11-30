@@ -19,14 +19,14 @@ Bu hedefler tutmuyorsa özellik eklemeden önce düzeltilir.
 
 ## 2. Teknoloji
 
-- **C# / .NET 8, WinForms** (WPF DEĞİL — WPF daha çok RAM yer)
+- **C# / .NET 10 (LTS), WinForms** (WPF DEĞİL — WPF daha çok RAM yer)
 - Şeffaf, kenarları düzgün penguen için: **katmanlı pencere** (`WS_EX_LAYERED` + `UpdateLayeredWindow` P/Invoke, per-pixel alpha). `TransparencyKey` kullanılmayacak (kenarlar tırtıklı olur).
 - Pencere: kenarlıksız, `TopMost`, görev çubuğunda görünmez (`ShowInTaskbar = false`), Alt+Tab'da görünmez (`WS_EX_TOOLWINDOW`).
 - Animasyon: tek bir `System.Windows.Forms.Timer`, **8–10 FPS**. Penguen uyurken timer **durdurulur**.
 - Sprite'lar: küçük PNG sprite sheet (örn. 32×32 kare, 2× ölçekli çizilir), program açılırken bir kere yüklenir, cache'lenir.
 - Ayarlar: `%APPDATA%\Pati\settings.json` (System.Text.Json).
 - **Hiçbir NuGet paketi kullanma** — sadece .NET'in kendisi + `Microsoft.VisualBasic` (Çöp Kutusu'na silme için, .NET'te dahili).
-- Dağıtım: `dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true` (kullanıcıda .NET 8 Desktop Runtime gerekir).
+- Dağıtım: `dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true` (kullanıcıda .NET 10 Desktop Runtime gerekir).
 
 ## 3. Penguenin davranışı (durum makinesi)
 
@@ -134,7 +134,7 @@ pati/
 
 ## 8. Aşamalar (sırayla, her biri test edilip commit'lenir)
 
-- [ ] **Aşama 1 — İskelet:** Boş WinForms projesi, kenarlıksız şeffaf pencere, ekranın altında duran tek bir sabit penguen resmi. RAM ölçümü.
+- [x] **Aşama 1 — İskelet:** Boş WinForms projesi, kenarlıksız şeffaf pencere, ekranın altında duran tek bir sabit penguen resmi. RAM ölçümü. ✅ Ölçüm: ~7,7 MB RAM, boşta %0 CPU. (Sürükleme de burada eklendi.)
 - [ ] **Aşama 2 — Canlanma:** Sprite animasyonu, yürüme, oturma, uyuma, sürükleme. Uyurken timer'ın durduğunu doğrula (CPU %0).
 - [ ] **Aşama 3 — Menü + tepsi ikonu:** Sol tık menüsü, sistem tepsisi ikonu, Çıkış.
 - [ ] **Aşama 4 — Dosya bul:** Windows Search ile arama penceresi.

@@ -10,7 +10,7 @@ Windows masaüstünde, görev çubuğunun üstünde yaşayan küçük bir pengue
 
 ## Gereksinimler
 - Windows 10 / 11
-- [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 ## Geliştirme
 ```
