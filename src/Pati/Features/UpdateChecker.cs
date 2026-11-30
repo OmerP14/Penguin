@@ -34,14 +34,16 @@ internal static class UpdateChecker
     // ───────────── Windows Update (COM: Microsoft.Update.Session) ─────────────
 
     /// <summary>Yüklenmemiş Windows ve sürücü güncellemeleri. Birkaç dakika sürebilir. Hata olursa null.</summary>
-    public static List<UpdateItem>? SearchWindows(out string? error)
+    /// <param name="online">false: Windows Update'in bilgisayardaki son tarama sonuçları (1-2 sn, internet yok).
+    /// true: Microsoft sunucularına sorar (~20 sn).</param>
+    public static List<UpdateItem>? SearchWindows(out string? error, bool online = true)
     {
         List<UpdateItem>? result = null;
         string? err = null;
         // WUA nesneleri STA thread'de en sorunsuz çalışır.
         var t = new Thread(() =>
         {
-            try { result = SearchWindowsCore(); }
+            try { result = SearchWindowsCore(online); }
             catch (Exception ex) { err = (ex.InnerException ?? ex).Message; }
         });
         t.SetApartmentState(ApartmentState.STA);
@@ -52,7 +54,7 @@ internal static class UpdateChecker
         return result;
     }
 
-    private static List<UpdateItem> SearchWindowsCore()
+    private static List<UpdateItem> SearchWindowsCore(bool online)
     {
         var list = new List<UpdateItem>();
         object session = Activator.CreateInstance(Type.GetTypeFromProgID("Microsoft.Update.Session")!)!;
@@ -60,6 +62,7 @@ internal static class UpdateChecker
         {
             Set(session, "ClientApplicationID", "Pati");
             object searcher = Call(session, "CreateUpdateSearcher")!;
+            Set(searcher, "Online", online);
             object result = Call(searcher, "Search", "IsInstalled=0 and IsHidden=0")!;
             object updates = Get(result, "Updates")!;
             int count = Convert.ToInt32(Get(updates, "Count"));
