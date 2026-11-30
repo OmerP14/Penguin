@@ -10,6 +10,8 @@ internal static class Program
             return Features.Cleaner.ElevatedMain(args[1]);
         if (args.Length == 2 && args[0] == "--guncelle-yonetici")
             return Features.UpdateChecker.ElevatedMain(args[1]);
+        if (args.Length == 2 && args[0] == "--kaldir-yonetici")
+            return Features.ForceRemover.ElevatedMain(args[1]);
 
         ApplicationConfiguration.Initialize();
         Application.Run(new PenguinWindow());

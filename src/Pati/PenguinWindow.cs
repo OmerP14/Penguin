@@ -178,6 +178,30 @@ internal sealed class PenguinWindow : Form
         GC.WaitForPendingFinalizers(); // COM nesneleri (arama) serbest kalsın
     });
 
+    private Features.UninstallForm? _uninstallForm;
+
+    /// <summary>Program kaldır penceresini açar. Bir program kaldırılınca Temizlik açılır (artıklar).</summary>
+    public void OpenUninstall()
+    {
+        if (_uninstallForm is { IsDisposed: false })
+        {
+            if (_uninstallForm.WindowState == FormWindowState.Minimized) _uninstallForm.WindowState = FormWindowState.Normal;
+            _uninstallForm.Activate();
+            return;
+        }
+        _uninstallForm = new Features.UninstallForm(_menu!.Icon);
+        _uninstallForm.WorkingChanged += working => _brain?.SetWorking(working);
+        _uninstallForm.Uninstalled += app =>
+        {
+            // Kaldırılan programın artıklarını göstermek için Temizlik'i aç (zaten açıksa yeniden tarar).
+            if (_cleanerForm is { IsDisposed: false }) { _cleanerForm.Close(); }
+            OpenCleaner(app);
+        };
+        _uninstallForm.FormClosed += (_, _) => { _uninstallForm = null; CollectSoon(); };
+        _uninstallForm.Show();
+        _uninstallForm.Activate();
+    }
+
     private Features.UpdatesForm? _updatesForm;
 
     /// <summary>Güncellemeler penceresini açar (zaten açıksa öne getirir).</summary>
@@ -216,7 +240,9 @@ internal sealed class PenguinWindow : Form
     private Features.CleanerForm? _cleanerForm;
 
     /// <summary>Artık dosya penceresini açar (zaten açıksa öne getirir).</summary>
-    public void OpenCleaner()
+    public void OpenCleaner() => OpenCleaner(null);
+
+    public void OpenCleaner(Features.InstalledApp? justRemoved)
     {
         if (_cleanerForm is { IsDisposed: false })
         {
@@ -225,7 +251,7 @@ internal sealed class PenguinWindow : Form
             _cleanerForm.Activate();
             return;
         }
-        _cleanerForm = new Features.CleanerForm(_menu!.Icon);
+        _cleanerForm = new Features.CleanerForm(_menu!.Icon, justRemoved);
         _cleanerForm.WorkingChanged += working => _brain?.SetWorking(working);
         _cleanerForm.FormClosed += (_, _) => { _cleanerForm = null; CollectSoon(); };
         _cleanerForm.Show();

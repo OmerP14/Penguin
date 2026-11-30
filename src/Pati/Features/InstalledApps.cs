@@ -12,7 +12,25 @@ internal sealed record InstalledApp(
     DateTime? InstallDate,
     long EstimatedSizeKb,
     bool IsSystemComponent,
-    string RegistryKey);
+    string RegistryKey)
+{
+    public RegistryHive Hive { get; init; }
+    public RegistryView View { get; init; }
+    public string SubKey { get; init; } = "";
+    public string? Version { get; init; }
+
+    /// <summary>Kaldırma kaydı hâlâ duruyor mu? (Kaldırıcı bitti mi diye bakmak için.)</summary>
+    public bool StillInstalled()
+    {
+        try
+        {
+            using var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Hive, View);
+            using var k = root.OpenSubKey(InstalledApps.UninstallPath + "\\" + SubKey);
+            return k != null;
+        }
+        catch { return true; }
+    }
+}
 
 /// <summary>
 /// Registry'deki kaldırma kayıtlarından yüklü programları okur (sadece okuma).
@@ -21,7 +39,7 @@ internal sealed record InstalledApp(
 /// </summary>
 internal static class InstalledApps
 {
-    private const string UninstallPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    internal const string UninstallPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 
     public static List<InstalledApp> Read()
     {
@@ -55,8 +73,11 @@ internal static class InstalledApps
                     if (!seen.Add(id))
                         continue; // HKCU 64/32 aynı yeri gösterir
 
+                    // Windows bileşeni / başka bir ürünün alt parçası / güncelleme kaydı → kullanıcıya gösterilmez.
                     bool system = key.GetValue("SystemComponent") is int sc && sc == 1
-                                  || key.GetValue("ParentKeyName") is string;
+                                  || key.GetValue("ParentKeyName") is string
+                                  || key.GetValue("ParentDisplayName") is string
+                                  || key.GetValue("ReleaseType") is string;
 
                     list.Add(new InstalledApp(
                         name.Trim(),
@@ -67,7 +88,11 @@ internal static class InstalledApps
                         ParseDate(key.GetValue("InstallDate") as string),
                         key.GetValue("EstimatedSize") is int kb ? kb : 0,
                         system,
-                        $@"{(hive == RegistryHive.LocalMachine ? "HKLM" : "HKCU")}\{UninstallPath}\{subName}"));
+                        $@"{(hive == RegistryHive.LocalMachine ? "HKLM" : "HKCU")}{UninstallPath}{subName}")
+                    {
+                        Hive = hive, View = view, SubKey = subName,
+                        Version = key.GetValue("DisplayVersion") as string,
+                    });
                 }
                 catch { /* okunamayan kayıt: atla */ }
             }

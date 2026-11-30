@@ -64,8 +64,12 @@ internal sealed class CleanerForm : Form
 
     public event Action<bool>? WorkingChanged;
 
-    public CleanerForm(Icon icon)
+    private readonly InstalledApp? _justRemoved;
+
+    /// <param name="justRemoved">Az önce kaldırılan program: artıkları yeni değişmiş olsa da gizlenmez, 🟢 gösterilir.</param>
+    public CleanerForm(Icon icon, InstalledApp? justRemoved = null)
     {
+        _justRemoved = justRemoved;
         AutoScaleMode = AutoScaleMode.None;
         Theme.ApplyWindow(this);
         Text = "Temizlik";
@@ -280,10 +284,25 @@ internal sealed class CleanerForm : Form
         // 1) Uzun süredir dokunulmamış sahipsiz klasörler → kesin artık
         LeftoverScanner.PromoteOldOrphans(items);
 
+        // 1b) Az önce kaldırılan programın artıkları: yeni değişmiş olsalar da kesin artıktır.
+        // (Bu adaylar zaten hiçbir YÜKLÜ programla eşleşmeyenlerdir; paylaşılan klasörler buraya gelmez.)
+        var removedNow = new HashSet<Leftover>();
+        if (_justRemoved is { } gone)
+        {
+            var m = new AppMatcher(new List<InstalledApp> { gone with { Publisher = null } }, Array.Empty<string>());
+            foreach (var i in items.Where(i => i.Category == JunkCategory.Program && m.Match(Path.GetFileName(i.Path)) is { Length: > 0 }))
+            {
+                i.Confidence = Confidence.High;
+                i.Checked = !i.NeedsAdmin;
+                i.Reason = $"Az önce kaldırdığın \"{gone.Name}\" programından kaldı";
+                removedNow.Add(i);
+            }
+        }
+
         // 2) Sarı program klasörleri: kullanımda olanları gizle, "bu ne?" analizine göre karar ver
         var recent = DateTime.Now.AddDays(-3);
         var hide = new HashSet<Leftover>();
-        foreach (var i in items.Where(i => i.Category == JunkCategory.Program && i.Confidence == Confidence.Medium))
+        foreach (var i in items.Where(i => i.Category == JunkCategory.Program && i.Confidence == Confidence.Medium && !removedNow.Contains(i)))
         {
             if (i.LastWrite > recent) { hide.Add(i); continue; }           // son 3 günde kullanılmış → dokunma
             if (!insights.TryGetValue(i, out var ins)) continue;
