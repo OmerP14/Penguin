@@ -23,7 +23,7 @@ internal sealed class PenguinMenu : IDisposable
         // ── Penguen menüsü ──
         _menu.ShowImageMargin = false;
         _menu.Items.Add("🔍  Dosya bul", null, (_, _) => _window.OpenSearch());
-        _menu.Items.Add(Soon("🧹  Artık dosya temizliği"));
+        _menu.Items.Add("🧹  Temizlik", null, (_, _) => _window.OpenCleaner());
         _menu.Items.Add(Soon("🔋  Cihaz şarjları"));
         _menu.Items.Add(Soon("🔄  Güncellemeler"));
         _menu.Items.Add("⚙️  Ayarlar", null, (_, _) => _window.OpenSettings());

@@ -168,6 +168,25 @@ internal sealed class PenguinWindow : Form
         GC.WaitForPendingFinalizers(); // COM nesneleri (arama) serbest kalsın
     });
 
+    private Features.CleanerForm? _cleanerForm;
+
+    /// <summary>Artık dosya penceresini açar (zaten açıksa öne getirir).</summary>
+    public void OpenCleaner()
+    {
+        if (_cleanerForm is { IsDisposed: false })
+        {
+            if (_cleanerForm.WindowState == FormWindowState.Minimized)
+                _cleanerForm.WindowState = FormWindowState.Normal;
+            _cleanerForm.Activate();
+            return;
+        }
+        _cleanerForm = new Features.CleanerForm(_menu!.Icon);
+        _cleanerForm.WorkingChanged += working => _brain?.SetWorking(working);
+        _cleanerForm.FormClosed += (_, _) => { _cleanerForm = null; CollectSoon(); };
+        _cleanerForm.Show();
+        _cleanerForm.Activate();
+    }
+
     private Features.SearchForm? _searchForm;
 
     /// <summary>Arama penceresini açar (zaten açıksa öne getirir).</summary>
