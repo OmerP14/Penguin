@@ -36,7 +36,7 @@ internal sealed class PenguinWindow : Form
         get
         {
             var cp = base.CreateParams;
-            cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST;
+            cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE; // en üstte olma: TopMost özelliği (ayar)
             return cp;
         }
     }
@@ -131,10 +131,20 @@ internal sealed class PenguinWindow : Form
     private Features.ScreenshotCopier? _screenshotCopier;
     private SettingsForm? _settingsForm;
 
+    private bool _shown;
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        _shown = true;
+    }
+
     private void ApplySettings()
     {
         if (_selectionCopier != null) _selectionCopier.Enabled = _settings.CopyOnSelect;
         if (_screenshotCopier != null) _screenshotCopier.Enabled = _settings.CopyScreenshots;
+        if (TopMost != _settings.AlwaysOnTop) TopMost = _settings.AlwaysOnTop;
+        if (_shown) UpdateVisibility(); // "tam ekranda gizlen" değişmiş olabilir
     }
 
     /// <summary>Ayarlar penceresini açar (zaten açıksa öne getirir).</summary>
@@ -189,7 +199,7 @@ internal sealed class PenguinWindow : Form
     /// <summary>Gizliyken penguen tamamen durur (timer yok → CPU %0).</summary>
     private void UpdateVisibility()
     {
-        bool shouldShow = !_userHidden && !_fullscreen;
+        bool shouldShow = !_userHidden && !(_fullscreen && _settings.HideInFullscreen);
         if (shouldShow == Visible)
             return;
 

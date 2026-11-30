@@ -7,7 +7,7 @@ namespace Pati;
 ///
 ///   Uyuyor ──(tıklama / 10-20 dk sonra)──► Oturuyor
 ///   Oturuyor ──(2 dk etkileşim yok)──► Uyuyor
-///   Herhangi ──(tıklama)──► Mutlu (zıplar) ──► Oturuyor
+///   Herhangi ──(tıklama)──► Mutlu (bir kez zıplar) ──► Oturuyor
 ///   İş yapıyor (arama vb.) ──► yerinde paytaklama ──(bitti)──► Mutlu ──► Oturuyor
 ///
 /// Tek bir animasyon timer'ı (8 FPS) vardır. Uyurken o timer DURUR; uyandırmayı
@@ -139,8 +139,8 @@ internal sealed class PenguinBrain : IDisposable
 
     private void TickHappy()
     {
-        // Her kare 2 tick, iki kez zıpla, sonra otur.
-        int total = Sprites.FrameCount(Anim.Happy) * 2 * 2;
+        // Her kare 2 tick, bir kez zıpla, sonra otur.
+        int total = Sprites.FrameCount(Anim.Happy) * 2;
         if (_tick >= total)
         {
             Enter(_working ? State.Working : State.Sitting); // iş sürüyorsa paytaklamaya dön

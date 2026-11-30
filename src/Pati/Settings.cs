@@ -8,6 +8,12 @@ namespace Pati;
 /// </summary>
 internal sealed class Settings
 {
+    /// <summary>Tam ekran video/oyun açılınca penguen gizlensin.</summary>
+    public bool HideInFullscreen { get; set; } = true;
+
+    /// <summary>Penguen pencerelerin üstünde dursun (kapalıysa pencerelerin arkasında kalır).</summary>
+    public bool AlwaysOnTop { get; set; } = true;
+
     /// <summary>Fareyle seçilen metni otomatik panoya kopyala.</summary>
     public bool CopyOnSelect { get; set; }
 

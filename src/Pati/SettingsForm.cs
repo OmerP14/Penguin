@@ -33,6 +33,17 @@ internal sealed class SettingsForm : Form
         _rows.BackColor = Theme.Night;
         Controls.Add(_rows);
 
+        AddSection("Penguen");
+        AddToggle(
+            "Pencerelerin üstünde dursun",
+            "Kapatırsan penguen pencerelerin arkasında kalır; ekranı kaplayan pencereler açıkken görünmez, " +
+            "masaüstüne dönünce görünür. Menüye her zaman tepsi ikonundan ulaşabilirsin.",
+            () => _settings.AlwaysOnTop, v => _settings.AlwaysOnTop = v);
+        AddToggle(
+            "Tam ekran video ve oyunlarda gizlen",
+            "YouTube'u tam ekran yaptığında ya da bir oyun açtığında penguen kaybolur ve tamamen durur; çıkınca geri gelir.",
+            () => _settings.HideInFullscreen, v => _settings.HideInFullscreen = v);
+
         AddSection("Kopyalama");
         AddToggle(
             "Seçtiğim metni otomatik kopyala",
@@ -49,7 +60,7 @@ internal sealed class SettingsForm : Form
         _rows.Controls.Add(new Panel { Height = 1, BackColor = Theme.Night }, 0, _rows.RowCount);
         _rows.RowCount++;
 
-        ClientSize = new Size(S(540), S(300));
+        ClientSize = new Size(S(540), S(520));
     }
 
     private int S(int logical) => LogicalToDeviceUnits(logical);
@@ -62,7 +73,7 @@ internal sealed class SettingsForm : Form
             Font = Theme.Title,
             ForeColor = Theme.Snow,
             AutoSize = true,
-            Margin = new Padding(0, 0, 0, S(10)),
+            Margin = new Padding(0, _rows.Controls.Count == 0 ? 0 : S(8), 0, S(10)),
         };
         _rows.Controls.Add(label, 0, _rows.RowCount);
         _rows.SetColumnSpan(label, 2);
