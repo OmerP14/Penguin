@@ -51,12 +51,12 @@ internal sealed class SettingsForm : Form
             i => _settings.Language = i switch { 1 => "tr", 2 => "en", _ => "auto" });
         AddToggle(
             L.T("Windows ile birlikte başlasın", "Start with Windows"),
-            L.T("Bilgisayarı açınca penguen kendiliğinden gelir.", "The penguin appears on its own when you turn on the computer."),
+            L.T("Bilgisayarı açınca Penguin kendiliğinden gelir.", "Penguin appears on its own when you turn on the computer."),
             () => _settings.StartWithWindows, v => _settings.StartWithWindows = v);
 
-        AddSection(L.T("Penguen", "Penguin"));
+        AddSection(L.T("Penguin", "Penguin"));
         AddChoice(L.T("Boyut", "Size"),
-            L.T("Penguenin ekrandaki büyüklüğü.", "How big the penguin is on screen."),
+            L.T("Penguin'in ekrandaki büyüklüğü.", "How big Penguin is on screen."),
             new[] { L.T("Küçük", "Small"), L.T("Orta", "Medium"), L.T("Büyük", "Large") },
             () => Math.Clamp(_settings.PenguinSize, 1, 3) - 1,
             i => _settings.PenguinSize = i + 1);
@@ -70,25 +70,25 @@ internal sealed class SettingsForm : Form
             });
         AddToggle(
             L.T("Konuşma balonları", "Speech bubbles"),
-            L.T("Bir iş bitince penguen küçük bir balonla haber verir (\"1,2 GB temizledim!\", düşük pil…).",
-                "The penguin tells you with a small bubble when something finishes (\"Cleaned 1.2 GB!\", low battery…)."),
+            L.T("Bir iş bitince Penguin küçük bir balonla haber verir (\"1,2 GB temizledim!\", düşük pil…).",
+                "Penguin tells you with a small bubble when something finishes (\"Cleaned 1.2 GB!\", low battery…)."),
             () => _settings.SpeechBubbles, v => _settings.SpeechBubbles = v);
         AddToggle(
             L.T("Pencerelerin üstünde dursun", "Stay on top of windows"),
-            L.T("Kapatırsan penguen pencerelerin arkasında kalır; masaüstüne dönünce görünür. Menüye her zaman tepsi ikonundan ulaşabilirsin.",
-                "If off, the penguin stays behind windows and shows when you go back to the desktop. The tray icon always opens the menu."),
+            L.T("Kapatırsan Penguin pencerelerin arkasında kalır; masaüstüne dönünce görünür. Menüye her zaman tepsi ikonundan ulaşabilirsin.",
+                "If off, Penguin stays behind windows and shows when you go back to the desktop. The tray icon always opens the menu."),
             () => _settings.AlwaysOnTop, v => _settings.AlwaysOnTop = v);
         AddToggle(
             L.T("Tam ekran video ve oyunlarda gizlen", "Hide during full-screen video and games"),
-            L.T("YouTube'u tam ekran yaptığında ya da bir oyun açtığında penguen kaybolur ve tamamen durur.",
-                "When you go full screen on YouTube or open a game, the penguin disappears and stops completely."),
+            L.T("YouTube'u tam ekran yaptığında ya da bir oyun açtığında Penguin kaybolur ve tamamen durur.",
+                "When you go full screen on YouTube or open a game, Penguin disappears and stops completely."),
             () => _settings.HideInFullscreen, v => _settings.HideInFullscreen = v);
 
         AddSection(L.T("Cihaz şarjları", "Device batteries"));
         AddToggle(
             L.T("Şarj süresi tahmini", "Charge time estimate"),
-            L.T("Şarj olurken ne zaman dolacağını, pildeyken ne kadar yeteceğini tahmin eder. Bunun için penguen 30 dakikada bir cihazlarına sessizce sorar.",
-                "Estimates when a device will be full and how long its battery will last. The penguin quietly checks your devices every 30 minutes for this."),
+            L.T("Şarj olurken ne zaman dolacağını, pildeyken ne kadar yeteceğini tahmin eder. Bunun için Penguin 30 dakikada bir cihazlarına sessizce sorar.",
+                "Estimates when a device will be full and how long its battery will last. Penguin quietly checks your devices every 30 minutes for this."),
             () => _settings.BatteryEstimates, v => _settings.BatteryEstimates = v);
 
         AddSection(L.T("Kopyalama", "Copying"));

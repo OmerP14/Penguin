@@ -282,9 +282,27 @@ internal sealed class PenguinWindow : Form
         return true;
     }
 
+    // ───── "Kaçıp geri gelme" animasyonu: pencere geçici olarak yana kayar, kayıtlı yer (_pos) değişmez ─────
+    private int _runOffset;
+
+    /// <summary>Penguenin o yönde (−1 sol, +1 sağ) ekran içinde ne kadar koşabileceği (px).</summary>
+    public int RunRoom(int dir)
+    {
+        var wa = Screen.FromPoint(new Point(_pos.X + Width / 2, _pos.Y + Height / 2)).WorkingArea;
+        return dir < 0 ? _pos.X - wa.Left : wa.Right - (_pos.X + Width);
+    }
+
+    public void SetRunOffset(int dx)
+    {
+        if (dx == _runOffset) return;
+        _runOffset = dx;
+        Bounds = new Rectangle(_pos.X + dx, _pos.Y, Width, Height);
+    }
+
     private void MoveTo(Point p)
     {
         _pos = p;
+        _runOffset = 0;
         Bounds = new Rectangle(p, Bounds.Size);
         if (_settings.RememberPosition) { _settings.PositionX = p.X; _settings.PositionY = p.Y; _settings.Save(); }
     }
@@ -537,6 +555,7 @@ internal sealed class PenguinWindow : Form
         if (e.Button != MouseButtons.Left || _brain is null)
             return;
 
+        _brain.Interrupt(); // koşuyor / kitap okuyorsa bıraksın, kendi yerine dönsün
         var before = _pos;
         _bubble?.Close(); // sürüklerken balon arkada kalmasın
 

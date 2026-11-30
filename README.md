@@ -32,10 +32,11 @@ Windows masaüstünde, görev çubuğunun üstünde yaşayan küçük bir pengue
 ## Penguen
 
 - Tıklayınca zıplar ve menüyü açar; sürükleyip istediğin yere koyabilirsin, yerini hatırlar.
+- 1 dakika dokunulmazsa kendini eğlendirir: kulaklıkla müzik dinler, kitap okur, kod yazar ya da yana kaçıp geri gelir.
 - 2 dakika dokunulmazsa uyur; uyurken hiçbir şey çalışmaz (CPU %0).
 - Oyun ya da tam ekran video açınca kaybolur, çıkınca geri gelir.
 - Bir iş bitince küçük bir balonla haber verir ("1,2 GB temizledim!").
-- Saatin yanındaki tepsi ikonundan gizleyip gösterebilir, kaybolursa "Pengueni yerine getir" diyebilirsin.
+- Saatin yanındaki tepsi ikonundan gizleyip gösterebilir, kaybolursa "Penguin'i yerine getir" diyebilirsin.
 
 ## Güvenlik
 

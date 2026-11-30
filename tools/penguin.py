@@ -1,6 +1,6 @@
 """Pati penguen sprite üretici.
-Çalıştır:  python tools/penguin.py   (Pillow gerekir: pip install pillow)
-Çıktı: src/Pati/assets/penguin.png  (40x40 kareler, satırlar: idle, walk, sleep, happy)
+Çalıştır:  python tools/penguin.py   (Pillow gerekir) — ilk 4 satırı üretir; eğlence satırları için ardından: dotnet run --project tools/SpriteGen
+Çıktı: src/Penguin/assets/penguin.png  (40x40 kareler, satırlar: idle, walk, sleep, happy)
 """
 from PIL import Image, ImageDraw, ImageChops
 import os, sys
@@ -154,7 +154,7 @@ ORDER = ["idle", "walk", "sleep", "happy"]
 
 if __name__ == "__main__":
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    out_dir = os.path.join(root, "src", "Pati", "assets")
+    out_dir = os.path.join(root, "src", "Penguin", "assets")
     os.makedirs(out_dir, exist_ok=True)
     sheet = Image.new("RGBA", (FW * 4, FH * len(ORDER)), (0, 0, 0, 0))
     for r, name in enumerate(ORDER):

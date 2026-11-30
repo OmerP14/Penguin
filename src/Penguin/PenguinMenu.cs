@@ -59,7 +59,7 @@ internal sealed class PenguinMenu : IDisposable
         _trayMenu.Items.Clear();
         UpdateHiddenText(_window.UserHidden);
         _trayMenu.Items.Add(_showHideItem);
-        _trayMenu.Items.Add(L.T("Pengueni yerine getir", "Bring the penguin back"), null, (_, _) => _window.ResetPosition());
+        _trayMenu.Items.Add(L.T("Penguin'i yerine getir", "Bring Penguin back"), null, (_, _) => _window.ResetPosition());
         _trayMenu.Items.Add(new ToolStripSeparator());
         _trayMenu.Items.Add(L.T("Çıkış", "Exit"), null, (_, _) => _window.Close());
 
