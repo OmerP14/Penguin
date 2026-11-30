@@ -84,6 +84,9 @@ internal static class Native
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
 
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
     public const int MONITOR_DEFAULTTONEAREST = 2;
 
     [DllImport("user32.dll")]

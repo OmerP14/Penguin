@@ -67,6 +67,12 @@ internal sealed class PenguinWindow : Form
 
         _menu = new PenguinMenu(this);
 
+        _settings = Settings.Load();
+        _selectionCopier = new Features.SelectionCopier();
+        _screenshotCopier = new Features.ScreenshotCopier(this);
+        _screenshotCopier.Copied += () => _brain?.OnClick(); // görüntü panoya gelince penguen zıplasın
+        ApplySettings();
+
         // Tam ekran algılama: appbar olarak kaydol (yer ayırmadan). Windows, tam ekran bir
         // uygulama açılıp kapandığında ABN_FULLSCREENAPP gönderir → sürekli kontrol yok, CPU %0.
         var abd = NewAppBarData();
@@ -102,14 +108,55 @@ internal sealed class PenguinWindow : Form
             if (cls.ToString() is "Progman" or "WorkerW")
                 return;
 
+            // Oyun hangi ekranda olursa olsun fare kancasını tamamen kaldır.
+            _selectionCopier?.SetSuspended(true);
+
             // Başka bir monitördeki tam ekran uygulama penguene engel değil.
             if (Native.MonitorFromWindow(fg, Native.MONITOR_DEFAULTTONEAREST) !=
                 Native.MonitorFromWindow(Handle, Native.MONITOR_DEFAULTTONEAREST))
                 return;
         }
+        else
+        {
+            _selectionCopier?.SetSuspended(false);
+        }
         _fullscreen = opened;
         UpdateVisibility();
     }
+
+    // ───────────── Ayarlar ve kopyalama özellikleri ─────────────
+
+    private Settings _settings = new();
+    private Features.SelectionCopier? _selectionCopier;
+    private Features.ScreenshotCopier? _screenshotCopier;
+    private SettingsForm? _settingsForm;
+
+    private void ApplySettings()
+    {
+        if (_selectionCopier != null) _selectionCopier.Enabled = _settings.CopyOnSelect;
+        if (_screenshotCopier != null) _screenshotCopier.Enabled = _settings.CopyScreenshots;
+    }
+
+    /// <summary>Ayarlar penceresini açar (zaten açıksa öne getirir).</summary>
+    public void OpenSettings()
+    {
+        if (_settingsForm is { IsDisposed: false })
+        {
+            _settingsForm.Activate();
+            return;
+        }
+        _settingsForm = new SettingsForm(_settings, ApplySettings, _menu!.Icon);
+        _settingsForm.FormClosed += (_, _) => { _settingsForm = null; CollectSoon(); };
+        _settingsForm.Show();
+        _settingsForm.Activate();
+    }
+
+    /// <summary>Bir pencere kapandıktan sonra belleği bir kez toplayıp Windows'a geri ver.</summary>
+    private void CollectSoon() => BeginInvoke(() =>
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers(); // COM nesneleri (arama) serbest kalsın
+    });
 
     private Features.SearchForm? _searchForm;
 
@@ -126,16 +173,7 @@ internal sealed class PenguinWindow : Form
 
         _searchForm = new Features.SearchForm(Bounds, _menu!.Icon);
         _searchForm.WorkingChanged += working => _brain?.SetWorking(working);
-        _searchForm.FormClosed += (_, _) =>
-        {
-            _searchForm = null; // WinForms kapanınca kendisi Dispose eder
-            // Pencere tamamen bırakıldıktan sonra belleği bir kez toplayıp Windows'a geri ver.
-            BeginInvoke(() =>
-            {
-                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
-                GC.WaitForPendingFinalizers(); // COM nesneleri (arama) serbest kalsın
-            });
-        };
+        _searchForm.FormClosed += (_, _) => { _searchForm = null; CollectSoon(); }; // WinForms kendisi Dispose eder
         _searchForm.Show();
         _searchForm.Activate();
     }
@@ -237,6 +275,8 @@ internal sealed class PenguinWindow : Form
                 Native.SHAppBarMessage(Native.ABM_REMOVE, ref abd);
                 _appBarRegistered = false;
             }
+            _selectionCopier?.Dispose();
+            _screenshotCopier?.Dispose();
             _menu?.Dispose();
             _brain?.Dispose();
             if (_memDc != IntPtr.Zero)

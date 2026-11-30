@@ -26,7 +26,7 @@ internal sealed class PenguinMenu : IDisposable
         _menu.Items.Add(Soon("🧹  Artık dosya temizliği"));
         _menu.Items.Add(Soon("🔋  Cihaz şarjları"));
         _menu.Items.Add(Soon("🔄  Güncellemeler"));
-        _menu.Items.Add(Soon("⚙️  Ayarlar"));
+        _menu.Items.Add("⚙️  Ayarlar", null, (_, _) => _window.OpenSettings());
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("🙈  Gizle", null, (_, _) => _window.SetUserHidden(true));
         _menu.Items.Add("❌  Çıkış", null, (_, _) => _window.Close());
@@ -62,6 +62,11 @@ internal sealed class PenguinMenu : IDisposable
     public void ShowAbove(Rectangle penguinBounds)
     {
         var anchor = new Point(penguinBounds.Left + penguinBounds.Width / 2, penguinBounds.Top);
+
+        // Penguen penceresi "etkinleşmez" (WS_EX_NOACTIVATE) olduğu için Windows, dışarı
+        // tıklanınca menüye haber vermez ve menü açık kalır. Menüyü açmadan önce Pati'yi
+        // ön plana al: dışarı tıklanınca uygulama arka plana düşer, menü kendiliğinden kapanır.
+        Native.SetForegroundWindow(_window.Handle);
         _menu.Show(anchor, ToolStripDropDownDirection.AboveRight);
     }
 
