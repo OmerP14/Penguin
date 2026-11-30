@@ -23,8 +23,11 @@ internal sealed class DevicesForm : Form
 
     private const int RowH = 100;
 
-    public DevicesForm(Rectangle penguinBounds, Icon icon)
+    private readonly bool _estimateOn;
+
+    public DevicesForm(Rectangle penguinBounds, Icon icon, bool estimates)
     {
+        _estimateOn = estimates;
         AutoScaleMode = AutoScaleMode.None;
         Theme.ApplyWindow(this);
         Text = "Cihaz şarjları";
@@ -97,8 +100,9 @@ internal sealed class DevicesForm : Form
         {
             var list = DeviceBattery.ReadAll(cts.Token);
             if (cts.IsCancellationRequested || IsDisposed) return;
-            var history = BatteryHistory.Record(list);
-            var estimates = list.ToDictionary(d => d.Name, d => BatteryHistory.Estimate(d, history));
+            // Tahmin kapalıysa geçmiş tutulmaz, tahmin yapılmaz.
+            var history = _estimateOn ? BatteryHistory.Record(list) : null;
+            var estimates = list.ToDictionary(d => d.Name, d => history is null ? null : BatteryHistory.Estimate(d, history));
             try
             {
                 BeginInvoke(() =>
@@ -109,7 +113,7 @@ internal sealed class DevicesForm : Form
                     _readAt = DateTime.Now;
                     _mode = list.Count == 0 ? Mode.Empty : Mode.Results;
                     _refresh.Enabled = true;
-                    bool anyCharging = list.Any(d => d.Charging && d.Percent < 99);
+                    bool anyCharging = _estimateOn && list.Any(d => d.Charging && d.Percent < 100);
                     if (anyCharging && !_liveTimer.Enabled) _liveTimer.Start();
                     if (!anyCharging) _liveTimer.Stop();
                     // Pencere yüksekliği cihaz sayısına göre
@@ -291,6 +295,23 @@ internal sealed class DevicesForm : Form
         }
     }
 
+    // Pencere açıkken bir cihaz takılır / çıkarılırsa Windows haber verir (olay tabanlı, sürekli kontrol yok).
+    // Arka arkaya gelen bildirimleri 1,5 sn bekleyip tek bir yenilemeye çeviririz.
+    private readonly System.Windows.Forms.Timer _deviceChanged = new() { Interval = 1500 };
+    private bool _deviceHooked;
+
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_DEVICECHANGE = 0x0219, DBT_DEVNODES_CHANGED = 0x0007;
+        if (m.Msg == WM_DEVICECHANGE && (int)m.WParam == DBT_DEVNODES_CHANGED && _mode != Mode.Loading)
+        {
+            if (!_deviceHooked) { _deviceChanged.Tick += (_, _) => { _deviceChanged.Stop(); Read(silent: true); }; _deviceHooked = true; }
+            _deviceChanged.Stop();
+            _deviceChanged.Start();
+        }
+        base.WndProc(ref m);
+    }
+
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData == Keys.Escape) { Close(); return true; }
@@ -312,6 +333,7 @@ internal sealed class DevicesForm : Form
         {
             _cts?.Dispose();
             _liveTimer.Dispose();
+            _deviceChanged.Dispose();
             _penguinSmall.Dispose();
             _penguinBusy.Dispose();
             _penguinIdle.Dispose();

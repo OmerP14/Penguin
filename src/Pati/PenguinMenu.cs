@@ -25,7 +25,7 @@ internal sealed class PenguinMenu : IDisposable
         _menu.Items.Add("🔍  Dosya bul", null, (_, _) => _window.OpenSearch());
         _menu.Items.Add("🧹  Temizlik", null, (_, _) => _window.OpenCleaner());
         _menu.Items.Add("🔋  Cihaz şarjları", null, (_, _) => _window.OpenDevices());
-        _menu.Items.Add(Soon("🔄  Güncellemeler"));
+        _menu.Items.Add("🔄  Güncellemeler", null, (_, _) => _window.OpenUpdates());
         _menu.Items.Add("⚙️  Ayarlar", null, (_, _) => _window.OpenSettings());
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("🙈  Gizle", null, (_, _) => _window.SetUserHidden(true));

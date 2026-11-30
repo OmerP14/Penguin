@@ -44,6 +44,13 @@ internal sealed class SettingsForm : Form
             "YouTube'u tam ekran yaptığında ya da bir oyun açtığında penguen kaybolur ve tamamen durur; çıkınca geri gelir.",
             () => _settings.HideInFullscreen, v => _settings.HideInFullscreen = v);
 
+        AddSection("Cihaz şarjları");
+        AddToggle(
+            "Şarj süresi tahmini",
+            "Şarj olurken ne zaman dolacağını, pildeyken ne kadar yeteceğini tahmin eder. Bunun için penguen 30 dakikada bir " +
+            "cihazlarına sessizce sorar. Kapatırsan piller sadece Cihaz şarjları penceresini açınca okunur.",
+            () => _settings.BatteryEstimates, v => _settings.BatteryEstimates = v);
+
         AddSection("Kopyalama");
         AddToggle(
             "Seçtiğim metni otomatik kopyala",
@@ -60,7 +67,7 @@ internal sealed class SettingsForm : Form
         _rows.Controls.Add(new Panel { Height = 1, BackColor = Theme.Night }, 0, _rows.RowCount);
         _rows.RowCount++;
 
-        ClientSize = new Size(S(540), S(520));
+        ClientSize = new Size(S(540), S(660));
     }
 
     private int S(int logical) => LogicalToDeviceUnits(logical);

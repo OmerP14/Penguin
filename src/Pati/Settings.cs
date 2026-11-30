@@ -14,6 +14,9 @@ internal sealed class Settings
     /// <summary>Penguen pencerelerin üstünde dursun (kapalıysa pencerelerin arkasında kalır).</summary>
     public bool AlwaysOnTop { get; set; } = true;
 
+    /// <summary>Şarj süresi / kalan kullanım tahmini (30 dakikada bir sessiz pil kaydı + şarjda 20 sn yenileme).</summary>
+    public bool BatteryEstimates { get; set; } = true;
+
     /// <summary>Fareyle seçilen metni otomatik panoya kopyala.</summary>
     public bool CopyOnSelect { get; set; }
 

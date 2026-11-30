@@ -82,7 +82,8 @@ internal static class BatteryHistory
 
         if (d.Charging)
         {
-            if (pct >= 99) return "Dolu; kabloyu çıkarabilirsin.";
+            if (pct >= 99.5) return "Dolu; kabloyu çıkarabilirsin.";
+            if (pct >= 98.5) return "Neredeyse doldu; birkaç dakika içinde tamamlanır.";
             // Razer 0,4 puan adımla ölçer: ~1 dakika ve 0,75 puanlık değişim yeterli.
             if (hours < 1 / 60.0 || delta < 0.75) return "Şarj hızını ölçüyorum; yaklaşık 1 dakika içinde tahmin ederim.";
             double perHour = delta / hours;

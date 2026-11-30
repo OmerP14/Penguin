@@ -69,7 +69,7 @@ internal sealed class PenguinWindow : Form
         {
             try { Features.BatteryHistory.Record(Features.DeviceBattery.ReadAll(CancellationToken.None)); } catch { }
         });
-        _batteryLog.Start();
+        // (başlatma ApplySettings'te: ayar kapalıysa hiç çalışmaz)
         _brain.Start();
 
         _menu = new PenguinMenu(this);
@@ -151,6 +151,8 @@ internal sealed class PenguinWindow : Form
     {
         if (_selectionCopier != null) _selectionCopier.Enabled = _settings.CopyOnSelect;
         if (_screenshotCopier != null) _screenshotCopier.Enabled = _settings.CopyScreenshots;
+        bool logBattery = _settings.BatteryEstimates && !_userHidden && !(_fullscreen && _settings.HideInFullscreen);
+        if (logBattery != _batteryLog.Enabled) _batteryLog.Enabled = logBattery;
         if (TopMost != _settings.AlwaysOnTop) TopMost = _settings.AlwaysOnTop;
         if (_shown) UpdateVisibility(); // "tam ekranda gizlen" değişmiş olabilir
     }
@@ -176,6 +178,24 @@ internal sealed class PenguinWindow : Form
         GC.WaitForPendingFinalizers(); // COM nesneleri (arama) serbest kalsın
     });
 
+    private Features.UpdatesForm? _updatesForm;
+
+    /// <summary>Güncellemeler penceresini açar (zaten açıksa öne getirir).</summary>
+    public void OpenUpdates()
+    {
+        if (_updatesForm is { IsDisposed: false })
+        {
+            if (_updatesForm.WindowState == FormWindowState.Minimized) _updatesForm.WindowState = FormWindowState.Normal;
+            _updatesForm.Activate();
+            return;
+        }
+        _updatesForm = new Features.UpdatesForm(_menu!.Icon);
+        _updatesForm.WorkingChanged += working => _brain?.SetWorking(working);
+        _updatesForm.FormClosed += (_, _) => { _updatesForm = null; CollectSoon(); };
+        _updatesForm.Show();
+        _updatesForm.Activate();
+    }
+
     private Features.DevicesForm? _devicesForm;
 
     /// <summary>Cihaz şarjları penceresini açar (zaten açıksa öne getirip yeniler).</summary>
@@ -186,7 +206,7 @@ internal sealed class PenguinWindow : Form
             _devicesForm.Activate();
             return;
         }
-        _devicesForm = new Features.DevicesForm(Bounds, _menu!.Icon);
+        _devicesForm = new Features.DevicesForm(Bounds, _menu!.Icon, _settings.BatteryEstimates);
         _devicesForm.WorkingChanged += working => _brain?.SetWorking(working);
         _devicesForm.FormClosed += (_, _) => { _devicesForm = null; CollectSoon(); };
         _devicesForm.Show();
@@ -251,7 +271,7 @@ internal sealed class PenguinWindow : Form
         {
             Show();
             _brain?.Resume();
-            _batteryLog.Start();
+            if (_settings.BatteryEstimates) _batteryLog.Start();
         }
         else
         {
