@@ -4,7 +4,7 @@ Windows masaüstünde, görev çubuğunun üstünde yaşayan küçük bir pengue
 
 ![Penguen ve konuşma balonları](docs/images/penguin.png)
 
-- **Neredeyse sıfır kaynak:** ~14 MB bellek, boştayken %0 CPU, tek dosya 570 KB
+- **Neredeyse sıfır kaynak:** uyurken ~3 MB bellek, boştayken %0 CPU, tek dosya ~600 KB
 - **Tamamen yerel:** İnternete sadece sen "Güncellemeleri kontrol et" dediğinde bağlanır
 - **Güvenli:** Senin onayın olmadan hiçbir şeyi silmez; sistem dosyalarına ve projelerine dokunmaz
 - **Türkçe / English**
@@ -32,7 +32,7 @@ Windows masaüstünde, görev çubuğunun üstünde yaşayan küçük bir pengue
 ## Penguen
 
 - Tıklayınca zıplar ve menüyü açar; sürükleyip istediğin yere koyabilirsin, yerini hatırlar.
-- 1 dakika dokunulmazsa kendini eğlendirir: kulaklıkla müzik dinler, kitap okur, kod yazar ya da yana kaçıp geri gelir.
+- 1 dakika dokunulmazsa kendi yerinde kendini eğlendirir: kulaklıkla müzik dinler, kitap okur, kod yazar, öpücük atar ya da küçük mor arkadaşı ziyarete gelir.
 - 2 dakika dokunulmazsa uyur; uyurken hiçbir şey çalışmaz (CPU %0).
 - Oyun ya da tam ekran video açınca kaybolur, çıkınca geri gelir.
 - Bir iş bitince küçük bir balonla haber verir ("1,2 GB temizledim!").
@@ -48,7 +48,11 @@ Temizlik ve kaldırma, [PLAN.md](PLAN.md) bölüm 5'teki kurallarla çalışır.
 - Yönetici izni gerekenler varsayılan olarak işaretsizdir; Penguin sürekli yönetici olarak çalışmaz.
 - BIOS güncellemez (yanlış giderse anakart açılmayabilir; bu iş üreticinin aracıyla yapılmalı).
 
-## Kurulum
+## İndir ve kur
+
+**[Son sürümü indir (Penguin.exe)](https://github.com/OmerP14/pati/releases/latest)** → çift tıkla, kendini kurar. Yeni bir sürümü açınca eskisinin üstüne kurulur.
+
+## Kurulum (ayrıntılar)
 
 **Gereksinim:** Windows 10 / 11 ve [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 
@@ -76,6 +80,6 @@ C# / .NET 10, WinForms (WPF/Electron/WebView yok), NuGet paketi yok. Penguen ve 
 
 **Penguin** is a tiny pixel-art penguin that lives above your Windows taskbar. Click it to find files, clean up leftovers from uninstalled programs, temporary files and old caches, uninstall programs (with their own uninstaller, then remove what they left behind), see the battery of wireless devices (Razer receivers and Bluetooth, with charge-time estimates), and install Windows, driver and program updates.
 
-It uses about 14 MB of memory, 0% CPU when idle, and ships as a single 570 KB exe. It only goes online when you press "Check for updates", never deletes anything without your approval, and never touches system folders, your personal folders or your projects. The UI is available in Turkish and English (Settings → Language).
+It uses about 3 MB of memory while asleep, 0% CPU when idle, and ships as a single ~600 KB exe. When left alone for a minute it entertains itself in place: listens to music, reads, codes, blows a kiss or gets a visit from a small purple friend. It only goes online when you press "Check for updates", never deletes anything without your approval, and never touches system folders, your personal folders or your projects. The UI is available in Turkish and English (Settings → Language).
 
-Requires Windows 10/11 and the .NET 10 Desktop Runtime. Build with the `dotnet publish` command above. Just run the exe and it installs itself: it copies itself to `%LOCALAPPDATA%\Programs\Penguin`, adds a Start menu shortcut and an entry in Windows' installed apps (no admin needed). Uninstall from Settings or from Windows Settings › Apps.
+**[Download the latest Penguin.exe](https://github.com/OmerP14/pati/releases/latest)** and double-click it. Requires Windows 10/11 and the .NET 10 Desktop Runtime. Or build with the `dotnet publish` command above. Just run the exe and it installs itself: it copies itself to `%LOCALAPPDATA%\Programs\Penguin`, adds a Start menu shortcut and an entry in Windows' installed apps (no admin needed). Uninstall from Settings or from Windows Settings › Apps.

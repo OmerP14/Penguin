@@ -1,9 +1,9 @@
-// Penguen sprite sheet'ine eğlence animasyonlarını ekler (müzik, kitap, kod).
+// Penguen sprite sheet'ine eğlence animasyonlarını ekler (müzik, kitap, kod, öpücük, arkadaş).
 // İlk 4 satır (idle, walk, sleep, happy) tools/penguin.py ile çizilmişti; burada AYNEN korunur ve
 // yeni kareler o karelerin üstüne aksesuar çizilerek üretilir → stil birebir aynı kalır.
 //
 // Çalıştır (proje kökünden):  dotnet run --project tools/SpriteGen [önizleme-klasörü]
-// Çıktı: src/Penguin/assets/penguin.png  (40×40 kareler; satırlar: idle, walk, sleep, happy, music, read, code)
+// Çıktı: src/Penguin/assets/penguin.png  (40×40 kareler; satırlar: idle, walk, sleep, happy, music, read, code, kiss, friend)
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -146,8 +146,83 @@ for (int i = 0; i < 4; i++)
     code[i] = f;
 }
 
+var HEART = Color.FromArgb(240, 78, 112);
+
+// ───────────── Öpücük: kanadını gagasına götürür, kalp uçurur ─────────────
+var kiss = new Bitmap[4];
+(bool hand, (int x, int y)[] hearts)[] kissPlan =
+{
+    (false, new[] { (22, 16) }),               // gagadan küçük bir kalp
+    (false, new[] { (29, 12) }),
+    (false, new[] { (31, 7) }),
+    (false, new[] { (33, 2), (28, 11) }),
+};
+for (int i = 0; i < 4; i++)
+{
+    var f = Copy(baseRows[3][0]); // mutlu gözler
+    if (kissPlan[i].hand)
+    {
+        var deco = Layer();
+        using (var g = Graphics.FromImage(deco))
+        {
+            using var hand = new SolidBrush(BODY_D);
+            g.FillEllipse(hand, 20, 16, 7, 6); // kanat gagada
+        }
+        Outline(deco, OUTLINE);
+        Over(f, deco);
+    }
+    var hl = Layer();
+    foreach (var (x, y) in kissPlan[i].hearts) Glyph(hl, HeartGlyph, x, y, HEART);
+    Outline(hl, OUTLINE);
+    Over(f, hl);
+    kiss[i] = f;
+}
+
+// ───────────── Arkadaş: küçük mor bir penguen yandan gelir, birbirlerine kalp atarlar ─────────────
+// Hepsi penguenin kendi 40×40 karesinin içinde olur; pencere hiç kıpırdamaz.
+var friend = new Bitmap[4];
+(int mainDx, int friendX, bool happy, (int x, int y)[] hearts)[] friendPlan =
+{
+    (-3, 30, false, Array.Empty<(int, int)>()),   // arkadaş köşeden bakıyor
+    (-6, 22, false, Array.Empty<(int, int)>()),   // geldi
+    (-6, 22, true, new[] { (25, 12) }),           // kalp
+    (-6, 22, true, new[] { (27, 6) }),
+};
+var small = Friend(idle[0], false);
+var smallHappy = Friend(baseRows[3][0], true);
+for (int i = 0; i < 4; i++)
+{
+    var p = friendPlan[i];
+    var f = Shift(Copy(p.happy ? baseRows[3][0] : idle[0]), p.mainDx, 0);
+    using (var g = Graphics.FromImage(f))
+        g.DrawImageUnscaled(p.happy ? smallHappy : small, p.friendX, F - small.Height);
+    var hl = Layer();
+    foreach (var (x, y) in p.hearts) Glyph(hl, HeartGlyph, x, y, HEART);
+    Outline(hl, OUTLINE);
+    Over(f, hl);
+    friend[i] = f;
+}
+
+// Küçültülmüş, mora boyanmış arkadaş penguen (piksel renkleri paletten gelir → yeniden boyanabilir).
+Bitmap Friend(Bitmap src, bool _)
+{
+    const int s = 22;
+    var b = new Bitmap(s, s, PixelFormat.Format32bppArgb);
+    for (int y = 0; y < s; y++)
+        for (int x = 0; x < s; x++)
+        {
+            var c = src.GetPixel(x * F / s, y * F / s);
+            if (c.A == 0) continue;
+            if (c.ToArgb() == Color.FromArgb(36, 48, 82).ToArgb()) c = Color.FromArgb(92, 52, 120);
+            else if (c.ToArgb() == Color.FromArgb(55, 75, 122).ToArgb()) c = Color.FromArgb(128, 76, 164);
+            else if (c.ToArgb() == Color.FromArgb(92, 118, 176).ToArgb()) c = Color.FromArgb(170, 120, 210);
+            b.SetPixel(x, y, c);
+        }
+    return b;
+}
+
 // ───────────── Sheet ─────────────
-Bitmap[][] rows = baseRows.Concat(new[] { music, read, code }).ToArray();
+Bitmap[][] rows = baseRows.Concat(new[] { music, read, code, kiss, friend }).ToArray();
 using var sheet = new Bitmap(F * 4, F * rows.Length, PixelFormat.Format32bppArgb);
 using (var g = Graphics.FromImage(sheet))
 {
@@ -263,4 +338,5 @@ partial class Program
     static readonly string[] LessGlyph = { "..#", ".#.", "#..", ".#.", "..#" };
     static readonly string[] SlashGlyph = { "..#", "..#", ".#.", "#..", "#.." };
     static readonly string[] GreaterGlyph = { "#..", ".#.", "..#", ".#.", "#.." };
+    static readonly string[] HeartGlyph = { ".#.#.", "#####", ".###.", "..#.." };
 }

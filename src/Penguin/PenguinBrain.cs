@@ -6,7 +6,7 @@ namespace Penguin;
 /// Penguenin durum makinesi. Penguen kendi kendine YÜRÜMEZ; kullanıcı nereye koyduysa orada kalır.
 ///
 ///   Uyuyor ──(tıklama / 10-20 dk sonra)──► Oturuyor
-///   Oturuyor ──(1 dk etkileşim yok)──► Eğleniyor (müzik / kitap / kod / kaçıp geri gelme, birkaç sn) ──► Oturuyor
+///   Oturuyor ──(1 dk etkileşim yok)──► Eğleniyor (müzik / kitap / kod / öpücük / arkadaş, birkaç sn) ──► Oturuyor
 ///   Oturuyor ──(2 dk etkileşim yok)──► Uyuyor
 ///   Herhangi ──(tıklama)──► Mutlu (bir kez zıplar) ──► Oturuyor
 ///   İş yapıyor (arama vb.) ──► yerinde paytaklama ──(bitti)──► Mutlu ──► Oturuyor
@@ -18,7 +18,7 @@ namespace Penguin;
 internal sealed class PenguinBrain : IDisposable
 {
     private enum State { Sitting, Happy, Sleeping, Working, Fun }
-    private enum Fun { Music, Read, Code, Run }
+    private enum Fun { Music, Read, Code, Kiss, Friend }
 
     private const int Fps = 8;
     private const int SleepAfterMs = 2 * 60 * 1000;        // 2 dk etkileşim yok → uyku
@@ -29,6 +29,8 @@ internal sealed class PenguinBrain : IDisposable
 
     private static readonly int[] IdleSequence = { 0, 1, 2, 1 }; // nefes alma
     private static readonly int[] ReadSequence = { 0, 1, 0, 1, 0, 3, 0, 1, 2, 2, 0, 1, 0, 1, 3, 0 }; // okur, göz kırpar, sayfa çevirir
+    private static readonly int[] KissSequence = { 0, 0, 1, 2, 3, 3, 0, 0, 1, 2, 3, 3 };
+    private static readonly int[] FriendSequence = { 0, 0, 1, 1, 1, 2, 3, 2, 3, 2, 3, 1, 1, 0, 0 }; // gelir, kalp atarlar, gider
 
     private readonly PenguinWindow _window;
     private Sprites _sprites => _window.Sprites; // boyut değişince yeni kareler gelir
@@ -44,7 +46,6 @@ internal sealed class PenguinBrain : IDisposable
     private Fun _fun;
     private Fun? _lastFun;
     private bool _funDone;           // bu sessiz dönemde eğlence animasyonu oynadı mı
-    private int _runDir, _runDistance, _runSpeed, _runOffset;
 
     public PenguinBrain(PenguinWindow window)
     {
@@ -58,7 +59,6 @@ internal sealed class PenguinBrain : IDisposable
     /// <summary>Penguen gizlenince: tüm timer'lar durur (CPU %0).</summary>
     public void Pause()
     {
-        StopRunning();
         _animTimer.Stop();
         _wakeTimer.Stop();
     }
@@ -121,7 +121,6 @@ internal sealed class PenguinBrain : IDisposable
 
     private void Enter(State state)
     {
-        if (_state == State.Fun && state != State.Fun) StopRunning();
         _state = state;
         _tick = 0;
         if (state == State.Sitting)
@@ -202,18 +201,7 @@ internal sealed class PenguinBrain : IDisposable
         _fun = choices[_rng.Next(choices.Length)];
         _lastFun = _fun;
 
-        if (_fun == Fun.Run)
-        {
-            // Daha geniş olan tarafa, en fazla 4 boy kadar koş. Yer yoksa başka bir şey yap.
-            int size = _sprites.Size;
-            int left = _window.RunRoom(-1), right = _window.RunRoom(1);
-            _runDir = right >= left ? 1 : -1;
-            _runDistance = Math.Min(Math.Max(left, right), size * 4);
-            if (_runDistance < size) _fun = Fun.Music;
-            _runSpeed = Math.Max(2, _runDistance / 12); // ~1,5 sn'de varır
-            _runOffset = 0;
-        }
-
+        // Hepsi penguenin kendi karesinin içinde oynar; pencere hiç kıpırdamaz.
         // Fun durumuna geçerken uyku sayacı sıfırlanmaz: eğlence bitince ~1 dk sonra uyur.
         _state = State.Fun;
         _tick = 0;
@@ -225,16 +213,12 @@ internal sealed class PenguinBrain : IDisposable
         Fun.Music => 7 * Fps,
         Fun.Read => ReadSequence.Length * 4,
         Fun.Code => 6 * Fps,
-        _ => int.MaxValue, // koşu: geri dönünce kendisi biter
+        Fun.Kiss => KissSequence.Length * 3,
+        _ => FriendSequence.Length * 4,
     };
 
     private void TickFun()
     {
-        if (_fun == Fun.Run)
-        {
-            TickRun();
-            return;
-        }
         if (_tick >= FunTicks)
         {
             BackToSitting();
@@ -243,40 +227,9 @@ internal sealed class PenguinBrain : IDisposable
         Render();
     }
 
-    // Koşu: uzaklaş → biraz dur (arkasına bakıp göz kırpar) → geri gel.
-    private int _runPhase, _peekTicks;
-
-    private void TickRun()
-    {
-        switch (_runPhase)
-        {
-            case 0:
-                _runOffset = Math.Min(_runDistance, _runOffset + _runSpeed);
-                if (_runOffset >= _runDistance) { _runPhase = 1; _peekTicks = 0; }
-                break;
-            case 1:
-                if (++_peekTicks >= Fps * 3 / 2) _runPhase = 2;
-                break;
-            default:
-                _runOffset = Math.Max(0, _runOffset - _runSpeed);
-                if (_runOffset == 0) { _runPhase = 0; _window.SetRunOffset(0); BackToSitting(); return; }
-                break;
-        }
-        _window.SetRunOffset(_runDir * _runOffset);
-        Render();
-    }
-
-    private void StopRunning()
-    {
-        _runPhase = 0;
-        _runOffset = 0;
-        _window.SetRunOffset(0);
-    }
-
     /// <summary>Eğlence bitti: oturmaya dön ama uyku sayacını sıfırlama (2. dakikada uyusun).</summary>
     private void BackToSitting()
     {
-        StopRunning();
         _state = State.Sitting;
         _tick = 0;
         Render();
@@ -301,9 +254,8 @@ internal sealed class PenguinBrain : IDisposable
         Fun.Read => _sprites.Get(Anim.Read, ReadSequence[Math.Min(_tick / 4, ReadSequence.Length - 1)]),
         // Önce "<", "</" yazılır, sonra "</>" tamamken kanatlar sırayla tuşlara basar.
         Fun.Code => _sprites.Get(Anim.Code, _tick < 6 ? 0 : _tick < 12 ? 1 : 2 + (_tick / 2) % 2),
-        _ => _runPhase == 1
-            ? _sprites.Get(Anim.Idle, _peekTicks is > 4 and < 7 ? 3 : 0)   // durup bakar, göz kırpar
-            : _sprites.Get(Anim.Walk, (_tick / 1) % Sprites.FrameCount(Anim.Walk)), // hızlı paytaklama
+        Fun.Kiss => _sprites.Get(Anim.Kiss, KissSequence[Math.Min(_tick / 3, KissSequence.Length - 1)]),
+        _ => _sprites.Get(Anim.Friend, FriendSequence[Math.Min(_tick / 4, FriendSequence.Length - 1)]),
     };
 
     public void Dispose()
