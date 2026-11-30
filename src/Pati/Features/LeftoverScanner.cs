@@ -10,7 +10,7 @@ internal enum Confidence { High, Medium }
 internal enum LeftoverKind { Folder, BrokenShortcut, File }
 
 /// <summary>Listedeki grup: program artıkları, geçici dosyalar, hata raporları, önbellekler, kırık kısayollar.</summary>
-internal enum JunkCategory { Program, Temp, Reports, ShaderCache, Cache, Shortcut }
+internal enum JunkCategory { Program, Temp, Reports, ShaderCache, Cache, Shortcut, Screenshots, RecycleBin }
 
 /// <summary>Bir temizlik adayı. Boyut ve son değişiklik arka planda hesaplanır.</summary>
 internal sealed class Leftover
@@ -35,7 +35,22 @@ internal sealed class Leftover
     public bool Orphan { get; init; }                     // hiçbir yüklü programla eşleşmedi
     public bool GameSaveArea { get; init; }               // LocalLow: oyun kayıtları olabilir
 
+    /// <summary>ContentsOnly için: sadece bu uzantılar (ör. ekran görüntüleri: .png .jpg).</summary>
+    public string[]? OnlyExtensions { get; init; }
+    /// <summary>ContentsOnly için: alt klasörlere girme.</summary>
+    public bool TopLevelOnly { get; init; }
+    /// <summary>true: Çöp Kutusu'na (geri alınabilir). false: kalıcı silinir (Temp, raporlar, önbellekler).</summary>
+    public bool ToRecycleBin { get; init; } = true;
+
     public string Name => DisplayName ?? System.IO.Path.GetFileName(Path);
+
+    /// <summary>ContentsOnly bir öğede bu dosya silinecekler kapsamında mı?</summary>
+    public bool IncludesFile(FileInfo f, DateTime cutoff)
+    {
+        if (MinAge != default && f.LastWriteTime > cutoff) return false;
+        if (OnlyExtensions != null && !OnlyExtensions.Contains(f.Extension, StringComparer.OrdinalIgnoreCase)) return false;
+        return true;
+    }
 }
 
 /// <summary>
@@ -50,6 +65,9 @@ internal sealed class Leftover
 internal static class LeftoverScanner
 {
     private sealed record Root(string Path, string Label, bool Admin, bool DotOnly = false, bool MediumOnly = false);
+
+    /// <summary>Taranan ana klasörler (silmeden önce yeniden doğrulamada da kullanılır).</summary>
+    public static List<string> RootPaths() => Roots().Select(r => r.Path).ToList();
 
     private static List<Root> Roots()
     {
@@ -145,6 +163,8 @@ internal static class LeftoverScanner
         if (!ct.IsCancellationRequested)
             foreach (var junk in JunkLocations.Find())
                 if (taken.Add(junk.Path)) items.Add(junk);
+        if (!ct.IsCancellationRequested && JunkLocations.RecycleBinItem() is { } bin)
+            items.Add(bin);
 
         return new ScanResult(items, apps.Count, checkedCount);
     }
@@ -218,7 +238,7 @@ internal static class LeftoverScanner
         return false;
     }
 
-    private static bool IsUnder(string path, string folder)
+    internal static bool IsUnder(string path, string folder)
     {
         try
         {
@@ -242,6 +262,30 @@ internal static class LeftoverScanner
     /// Klasörün toplam boyutu ve en son değişen dosyanın tarihi. Erişilemeyenler atlanır.
     /// minAge verilirse sadece ondan eski dosyalar sayılır (Temp için: silinecek olan kadar).
     /// </summary>
+    /// <summary>Öğenin kendi kurallarıyla ölçer (yaş, uzantı, sadece üst seviye).</summary>
+    public static (long Size, DateTime LastWrite) Measure(Leftover item, CancellationToken ct)
+    {
+        if (item.OnlyExtensions is null && !item.TopLevelOnly)
+            return Measure(item.Path, ct, item.MinAge);
+
+        long size = 0;
+        DateTime last = DateTime.MinValue;
+        DateTime cutoff = DateTime.Now - item.MinAge;
+        var opts = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = !item.TopLevelOnly, AttributesToSkip = FileAttributes.ReparsePoint };
+        try
+        {
+            foreach (var f in new DirectoryInfo(item.Path).EnumerateFiles("*", opts))
+            {
+                if (ct.IsCancellationRequested) break;
+                if (!item.IncludesFile(f, cutoff)) continue;
+                size += f.Length;
+                if (f.LastWriteTime > last) last = f.LastWriteTime;
+            }
+        }
+        catch { }
+        return (size, last);
+    }
+
     public static (long Size, DateTime LastWrite) Measure(string path, CancellationToken ct, TimeSpan minAge = default)
     {
         try
@@ -323,7 +367,7 @@ internal static class LeftoverScanner
         return result;
     }
 
-    private static string? ShortcutTarget(object shell, string lnk)
+    internal static string? ShortcutTarget(object shell, string lnk)
     {
         object? sc = null;
         try
@@ -363,9 +407,9 @@ internal static class LeftoverScanner
 
     // ───────────── Çalışan programlar ─────────────
 
-    private sealed record Running(HashSet<string> Names, HashSet<string> Folders);
+    internal sealed record Running(HashSet<string> Names, HashSet<string> Folders);
 
-    private static Running RunningProcesses()
+    internal static Running RunningProcesses()
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

@@ -14,7 +14,7 @@ namespace Pati.Features;
 /// </summary>
 internal sealed class CleanerForm : Form
 {
-    private enum Mode { Scanning, Results, Empty }
+    private enum Mode { Scanning, Results, Empty, Cleaning, Done }
 
     private sealed class Group
     {
@@ -180,10 +180,11 @@ internal sealed class CleanerForm : Form
         _footer.Height = S(64);
         _footer.BackColor = Theme.Night;
 
-        _clean.Text = "Çöp Kutusu'na taşı";
+        _clean.Text = "Seçilenleri temizle";
         _clean.Primary = true;
-        _clean.Enabled = false; // Aşama 5b'de açılacak
-        _clean.Size = new Size(S(170), S(38));
+        _clean.Enabled = false;
+        _clean.Size = new Size(S(180), S(38));
+        _clean.Click += (_, _) => StartClean();
         _footer.Controls.Add(_clean);
         _footer.Resize += (_, _) => _clean.Location = new Point(_footer.Width - _clean.Width - S(20), (_footer.Height - _clean.Height) / 2);
 
@@ -195,8 +196,12 @@ internal sealed class CleanerForm : Form
 
             var sel = _items.Where(i => i.Checked).ToList();
             long size = sel.Sum(i => Math.Max(0, i.Size));
-            string main = sel.Count == 0 ? "Hiçbir şey seçili değil." : $"Seçili: {sel.Count} öğe, {FormatSize(size)}";
-            const string note = "Silme bir sonraki adımda açılacak. Şimdilik listeyi kontrol et.";
+            string main = _mode == Mode.Cleaning ? "Temizliyorum…"
+                        : _mode == Mode.Done ? _doneText
+                        : sel.Count == 0 ? "Hiçbir şey seçili değil." : $"Seçili: {sel.Count} öğe, {FormatSize(size)}";
+            string note = _mode == Mode.Done ? "Ayrıntılar log.txt dosyasında; sağdaki düğmeyle açabilirsin."
+                        : "Program artıkları Çöp Kutusu'na gider; geçici dosyalar ve önbellekler kalıcı silinir.";
+            _clean.Enabled = _mode == Mode.Done || (_mode == Mode.Results && sel.Count > 0);
 
             int w = _clean.Left - S(40);
             TextRenderer.DrawText(g, main, Theme.Strong, new Rectangle(S(20), S(12), w, S(22)), Theme.Snow,
@@ -252,7 +257,7 @@ internal sealed class CleanerForm : Form
                 if (ct.IsCancellationRequested) return;
                 if (item.Size < 0)
                 {
-                    var (size, last) = LeftoverScanner.Measure(item.Path, ct, item.MinAge);
+                    var (size, last) = LeftoverScanner.Measure(item, ct);
                     item.Size = size;
                     item.LastWrite = last;
                 }
@@ -299,6 +304,11 @@ internal sealed class CleanerForm : Form
         }
         _hiddenInUse = hide.Count;
 
+        // Yönetici izni isteyenler varsayılan işaretsiz: normal temizlikte Windows izin penceresi hiç çıkmaz.
+        // Kullanıcı kendisi işaretlerse UAC bir kez sorar.
+        foreach (var i in items.Where(i => i.NeedsAdmin))
+            i.Checked = false;
+
         // 3) Temizlenecek bir şeyi olmayan çöp konumlarını gösterme (ör. boş Temp)
         _items = items.Where(i => !hide.Contains(i))
                       .Where(i => i.Category is JunkCategory.Program or JunkCategory.Shortcut || i.Size > 0)
@@ -329,7 +339,7 @@ internal sealed class CleanerForm : Form
         void Add(string key, string title, string note, List<Leftover> list)
         {
             if (list.Count == 0) return;
-            _groups.Add(new Group { Key = key, Title = title, Note = note, Items = list, AllOn = list.All(i => i.Checked) });
+            _groups.Add(new Group { Key = key, Title = title, Note = note, Items = list, AllOn = list.All(i => i.Checked), Collapsed = true });
         }
         Add("program", "Kaldırılmış programlardan kalanlar", "Hiçbir yüklü programa ait değil.", Of(JunkCategory.Program, Confidence.High));
         Add("temp", "Geçici dosyalar", "Sadece içleri temizlenir, klasörler kalır.", Of(JunkCategory.Temp));
@@ -338,6 +348,8 @@ internal sealed class CleanerForm : Form
         Add("shader", "Eski oyun önbellekleri", "Sadece 2 aydır kullanılmayanlar; oyunların yavaşlamaz.", Of(JunkCategory.ShaderCache));
         Add("cache", "Geliştirici önbellekleri", "npm, pip gibi; silinirse gerektiğinde yeniden indirilir.", Of(JunkCategory.Cache));
         Add("unsure", "Senin kararın", "Ne olduklarını yanlarına yazdım.", Of(JunkCategory.Program, Confidence.Medium));
+        Add("shots", "Eski ekran görüntüleri", "30 günden eski resimler; Çöp Kutusu'na gider.", Of(JunkCategory.Screenshots));
+        Add("bin", "Geri Dönüşüm Kutusu", "Boşaltılırsa geri alınamaz.", Of(JunkCategory.RecycleBin));
         Relayout();
     }
 
@@ -522,9 +534,13 @@ internal sealed class CleanerForm : Form
 
     private void PaintEmpty(Graphics g)
     {
-        var (img, title, sub) = _mode == Mode.Scanning
-            ? (_penguinBusy, "Tarıyorum…", "Yüklü programları okuyorum, kalan klasörlerin içine bakıp ne olduklarını anlamaya çalışıyorum. Hiçbir şey silmiyorum.")
-            : (_penguinHappy, "Temiz görünüyor.", "Temizlenecek bir şey bulamadım.");
+        var (img, title, sub) = _mode switch
+        {
+            Mode.Scanning => (_penguinBusy, "Tarıyorum…", "Yüklü programları okuyorum, kalan klasörlerin içine bakıp ne olduklarını anlamaya çalışıyorum. Hiçbir şey silmiyorum."),
+            Mode.Cleaning => (_penguinBusy, "Temizliyorum…", "Her öğeyi silmeden önce bir kez daha kontrol ediyorum. Kullanımdaki dosyaları atlıyorum."),
+            Mode.Done => (_penguinHappy, _doneTitle, _doneText),
+            _ => (_penguinHappy, "Temiz görünüyor.", "Temizlenecek bir şey bulamadım."),
+        };
 
         int w = _emptyView.Width, h = _emptyView.Height;
         int y = Math.Max(S(12), (h - img.Height - S(90)) / 2);
@@ -637,7 +653,67 @@ internal sealed class CleanerForm : Form
         _canvas.Visible = m == Mode.Results;
         _emptyView.Visible = m != Mode.Results;
         _emptyView.Invalidate();
+        _clean.Text = m == Mode.Done ? "Kaydı aç" : "Seçilenleri temizle";
+        _clean.Primary = m != Mode.Done;
+        _footer.Invalidate();
     }
+
+    // ───────────── Temizlik ─────────────
+
+    private string _doneTitle = "", _doneText = "";
+
+    /// <summary>Bitti ekranında düğme "Kaydı aç" olur; yoksa onay alıp temizler.</summary>
+    private void StartClean()
+    {
+        if (_mode == Mode.Done)
+        {
+            try { Process.Start("notepad.exe", $"\"{Cleaner.LogPath}\"")?.Dispose(); } catch { }
+            return;
+        }
+
+        var selected = _items.Where(i => i.Checked).ToList();
+        if (selected.Count == 0) return;
+
+        using (var dlg = new CleanConfirmDialog(selected, Icon!))
+            if (dlg.ShowDialog(this) != DialogResult.OK)
+                return;
+
+        var cts = new CancellationTokenSource();
+        _cts?.Dispose();
+        _cts = cts;
+        var ct = cts.Token;
+        SetMode(Mode.Cleaning);
+        _rescan.Enabled = false;
+        WorkingChanged?.Invoke(true);
+
+        var normal = selected.Where(i => !i.NeedsAdmin).ToList();
+        var admin = selected.Where(i => i.NeedsAdmin).ToList();
+
+        Task.Run(() =>
+        {
+            var a = Cleaner.Run(normal, ct);
+            var b = admin.Count > 0 ? Cleaner.RunElevated(admin, ct) : new CleanResult(0, 0, 0, 0);
+            Post(ct, () => ShowDone(new CleanResult(a.FreedBytes + b.FreedBytes, a.Done + b.Done, a.Skipped + b.Skipped, b.Denied)));
+        }, ct);
+    }
+
+    private void ShowDone(CleanResult r)
+    {
+        Cleaned?.Invoke(r.FreedBytes);
+        _doneTitle = r.FreedBytes > 0 ? $"{FormatSize(r.FreedBytes)} temizledim!" : "Temizlenecek bir şey kalmamış.";
+        var parts = new List<string> { $"{r.Done} öğe temizlendi." };
+        if (r.Skipped > 0) parts.Add($"{r.Skipped} öğe kullanımda ya da artık uygun olmadığı için atlandı.");
+        if (r.Denied > 0) parts.Add($"Yönetici izni verilmediği için {r.Denied} öğeye dokunulmadı.");
+        _doneText = string.Join(" ", parts);
+        _summary = "Bitti. Yeniden tararsan güncel durumu görürsün.";
+        _header.Invalidate();
+        _rescan.Enabled = true;
+        SetMode(Mode.Done);
+        WorkingChanged?.Invoke(false);
+    }
+
+    /// <summary>Temizlik bitince kaç bayt temizlendi (penguen sevinsin diye).</summary>
+    public event Action<long>? Cleaned;
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
