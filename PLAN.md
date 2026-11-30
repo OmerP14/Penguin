@@ -1,0 +1,150 @@
+# Pati — Masaüstü Penguen Asistanı (Windows)
+
+Görev çubuğunun üstünde yaşayan, sevimli bir penguen. Tıklayınca menü açar: dosya bulur, kaldırılmış programların geride bıraktığı çöp dosyaları temizler.
+**Ana kural: neredeyse sıfır kaynak.** Tamamen yerel çalışır, internete hiç bağlanmaz.
+
+---
+
+## 1. Performans bütçesi (her aşamada kontrol edilecek)
+
+| Ölçüt | Hedef |
+|---|---|
+| RAM (Görev Yöneticisi → "Bellek") | **< 30 MB** |
+| CPU — penguen uyurken | **%0** (hiçbir timer çalışmaz) |
+| CPU — penguen yürürken | **< %1** |
+| Disk / ağ — boştayken | **Hiç** |
+| Kurulum boyutu | < 5 MB (sprite'lar dahil) |
+
+Bu hedefler tutmuyorsa özellik eklemeden önce düzeltilir.
+
+## 2. Teknoloji
+
+- **C# / .NET 8, WinForms** (WPF DEĞİL — WPF daha çok RAM yer)
+- Şeffaf, kenarları düzgün penguen için: **katmanlı pencere** (`WS_EX_LAYERED` + `UpdateLayeredWindow` P/Invoke, per-pixel alpha). `TransparencyKey` kullanılmayacak (kenarlar tırtıklı olur).
+- Pencere: kenarlıksız, `TopMost`, görev çubuğunda görünmez (`ShowInTaskbar = false`), Alt+Tab'da görünmez (`WS_EX_TOOLWINDOW`).
+- Animasyon: tek bir `System.Windows.Forms.Timer`, **8–10 FPS**. Penguen uyurken timer **durdurulur**.
+- Sprite'lar: küçük PNG sprite sheet (örn. 32×32 kare, 2× ölçekli çizilir), program açılırken bir kere yüklenir, cache'lenir.
+- Ayarlar: `%APPDATA%\Pati\settings.json` (System.Text.Json).
+- **Hiçbir NuGet paketi kullanma** — sadece .NET'in kendisi + `Microsoft.VisualBasic` (Çöp Kutusu'na silme için, .NET'te dahili).
+- Dağıtım: `dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true` (kullanıcıda .NET 8 Desktop Runtime gerekir).
+
+## 3. Penguenin davranışı (durum makinesi)
+
+```
+Uyuyor ──(tıklama / rastgele uyanma ~10-20 dk)──► Oturuyor
+Oturuyor ──(rastgele)──► Yürüyor ──(hedefe vardı)──► Oturuyor
+Oturuyor ──(2 dk hareketsiz)──► Uyuyor   ← timer durur, CPU %0
+Herhangi ──(tıklama)──► Menü açılır (penguen "happy" animasyonu)
+İş yapıyor (arama/temizlik) ──► "walk" animasyonu (yerinde paytak paytak) ──► bitti balonu
+```
+
+- Penguen görev çubuğunun hemen üstünde, ekranın altında yürür (`Screen.PrimaryScreen.WorkingArea`).
+- Sürükle-bırak ile taşınabilir.
+- Uyurken uyanma için timer değil, tek seferlik uzun aralıklı zamanlayıcı kullanılır (CPU harcamaz).
+
+## 4. Menü (penguene sol tık)
+
+1. **🔍 Dosya bul** — küçük bir arama kutusu açılır.
+   - **Windows Search dizini** kullanılır (OLE DB: `Provider=Search.CollatorDSO`, `SystemIndex`). Diski kendimiz taramıyoruz → anında sonuç, sıfır yük.
+   - Dizin kapalıysa yedek: sadece Masaüstü / Belgeler / İndirilenler'de `Directory.EnumerateFiles` (iptal edilebilir, arka plan thread'inde).
+   - Sonuç listesi: çift tık → dosyayı aç, sağ tık → "Klasörde göster" (`explorer /select,`).
+2. **🧹 Artık dosya temizliği (ANA ÖZELLİK)** — Kaldırılan programların geride bıraktığı çöpleri bulur. Örnek: Unity kaldırıldı ama `%APPDATA%\Unity`, `%LOCALAPPDATA%\Unity\cache`, `%PROGRAMDATA%\Unity` gibi klasörler duruyor → bunları bulur. **Kullanıcının kendi projelerine / dosyalarına asla dokunmaz.**
+   Önce **tarar ve gösterir**, kullanıcı onaylamadan **hiçbir şey silinmez**.
+
+   **Nasıl çalışır:**
+   1. Yüklü programların listesini registry'den okur:
+      `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`, aynısı `WOW6432Node` altında ve `HKCU\...\Uninstall` (DisplayName, Publisher, InstallLocation).
+   2. Artıkların bulunduğu yerleri tarar (sadece **1. seviye** klasörler, derine inmez → hızlı):
+      `%APPDATA%`, `%LOCALAPPDATA%`, `%USERPROFILE%\AppData\LocalLow`, `%PROGRAMDATA%`, `C:\Program Files`, `C:\Program Files (x86)`, kullanıcı klasöründeki `.` ile başlayan klasörler (örn. `.unity`, `.gradle`), Başlat menüsündeki **kırık kısayollar**.
+   3. Her klasörü yüklü programlarla eşleştirir (klasör adı ↔ DisplayName / Publisher / InstallLocation, büyük-küçük harf ve boşluk duyarsız). **Hiçbir yüklü programa ait olmayan** klasörler "artık" adayıdır.
+   4. Adayları güven seviyesiyle gösterir:
+      - 🟢 **Yüksek:** Bilinen bir programın tanıdık artık klasörü ve o program artık yüklü değil (bkz. `KnownApps` listesi aşağıda).
+      - 🟡 **Orta:** Hiçbir yüklü programla eşleşmiyor.
+      - Her satırda: klasör yolu, boyutu, son değiştirilme tarihi, "Klasörü aç" butonu.
+      - Varsayılan olarak sadece 🟢 olanlar işaretli gelir; 🟡 olanları kullanıcı kendisi işaretler.
+   5. Onaylananlar **Çöp Kutusu'na** gönderilir (geri alınabilir).
+
+   **`KnownApps` (başlangıç listesi, kolayca genişletilebilir, JSON/sınıf olarak):**
+   - Unity: `%APPDATA%\Unity`, `%LOCALAPPDATA%\Unity`, `%APPDATA%\UnityHub`, `%LOCALAPPDATA%\UnityHub`, `%PROGRAMDATA%\Unity`, `%USERPROFILE%\AppData\LocalLow\Unity`
+   - Diğerleri için örnek: Android Studio (`.android`, `.gradle`, `%LOCALAPPDATA%\Google\AndroidStudio*`), Epic Games Launcher, Steam artıkları, Adobe, Discord, Spotify vb.
+
+   **Ek (küçük) temizlikler:** `%TEMP%` içeriği ve Geri Dönüşüm Kutusu'nu boşaltma (ayrı onaylarla).
+   **Tarayıcı çerezlerine / verilerine DOKUNULMAZ.**
+   Her kalemin yanında boyutu gösterilir, toplam "X MB kazanacaksın".
+
+   **İleride (Aşama 7 sonrası):** Pati içinden "Program kaldır" → programın kendi kaldırıcısını (`UninstallString`) çalıştırır, bitince o programın artıklarını otomatik tarar.
+3. **⚙️ Ayarlar** — Windows ile başlasın (HKCU `...\CurrentVersion\Run`), penguen boyutu (1×/2×/3×), yürüsün mü / hep otursun mu.
+4. **❌ Çıkış**
+
+Ayrıca bildirim alanında (sistem tepsisi) küçük bir ikon: Göster/Gizle, Çıkış.
+
+## 5. Temizlik güvenlik kuralları (ZORUNLU)
+
+- Hiçbir şey kullanıcı onayı olmadan silinmez.
+- **Kullanıcı dosyaları asla aday olamaz.** Şu klasörler ve altları taramaya hiç girmez: Masaüstü, Belgeler, İndirilenler, Resimler, Videolar, Müzik, OneDrive, ve kullanıcının Ayarlar'dan eklediği "korunan klasörler".
+- **Proje koruması:** İçinde proje işareti olan hiçbir klasör silinmez — örn. `Assets` + `ProjectSettings` (Unity projesi), `.git`, `*.sln`, `*.csproj`, `package.json`, `*.uproject`. Tarama sırasında bulunursa o klasör listeden çıkarılır.
+- **Asla dokunulmayanlar:** `C:\Windows`, `Microsoft`, `Windows`, `Packages`, `NVIDIA*`, `Intel`, `AMD`, sürücü/sistem klasörleri, Pati'nin kendi klasörü, şu an çalışan bir programın kullandığı klasörler (açık dosya varsa atla).
+- Yol doğrulaması: boş yol, kök dizin, kullanıcı klasörünün kendisi, taranan ana klasörlerin (`%APPDATA%` vb.) kendisi asla silinemez.
+- Kilitli / erişilemeyen dosyalar sessizce atlanır, program çökmez.
+- `Program Files` / `ProgramData` altındakiler yönetici izni ister; Pati normalde izinsiz çalışır, sadece bu kalemler seçilince UAC ile izin istenir.
+- **Registry temizliği YAPILMAZ** (riskli, kazancı yok).
+- Temp kalıcı silinir; artık klasörler **Çöp Kutusu'na** gönderilir.
+- Silinenler `%APPDATA%\Pati\log.txt` dosyasına yazılır.
+
+## 6. Sprite'lar / Görseller
+
+- **Hazır:** `src/Pati/assets/penguin.png` — orijinal pixel-art penguen sprite sheet'i (`tools/penguin.py` ile üretildi, istenirse oradan yeniden üretilir).
+  - Her kare **40×40 px**, şeffaf arka plan (altta yarı saydam gölge dahil). Ekranda **2× ölçekle** (80×80) `NearestNeighbor` interpolasyonla çizilecek (piksel görünümü bozulmasın).
+  - Satırlar (yukarıdan aşağı), her satırda soldan sağa kareler:
+    - Satır 0 `idle`: 4 kare (4. kare göz kırpma)
+    - Satır 1 `walk`: 4 kare (paytak paytak yürüme). Sola yürürken resim yatay çevrilir.
+    - Satır 2 `sleep`: 2 kare (Zzz)
+    - Satır 3 `happy`: 4 kare (çömel → zıpla → zıpla → in; tıklanınca / iş bitince)
+  - Boş hücreler şeffaftır; her animasyonun kare sayısı kodda sabit tanımlansın.
+- Kullanıcı sonra penguen'i **Piskel** (ücretsiz, tarayıcıda: piskelapp.com) ile düzenleyebilir; aynı ızgara düzeni korunmalı.
+- Telif hakkı olan bir karakter (bilinen çizgi film penguenleri, Linux maskotu vb.) **kullanılmaz**.
+
+## 7. Klasör yapısı
+
+```
+pati/
+├─ src/Pati/
+│  ├─ Pati.csproj
+│  ├─ Program.cs
+│  ├─ PenguinWindow.cs      // katmanlı pencere, çizim, sürükleme
+│  ├─ PenguinBrain.cs       // durum makinesi, timer yönetimi
+│  ├─ Sprites.cs            // sprite sheet yükleme/kesme
+│  ├─ Native.cs             // P/Invoke (UpdateLayeredWindow vb.)
+│  ├─ Features/
+│  │  ├─ FileSearch.cs      // Windows Search + yedek arama
+│  │  ├─ SearchForm.cs
+│  │  ├─ InstalledApps.cs   // registry'den yüklü programlar
+│  │  ├─ LeftoverScanner.cs // artık klasör bulma + eşleştirme
+│  │  ├─ KnownApps.cs       // bilinen programların artık yolları
+│  │  ├─ SafetyGuard.cs     // korunan yollar + proje koruması
+│  │  ├─ Cleaner.cs         // silme (Çöp Kutusu) + log
+│  │  └─ CleanerForm.cs
+│  ├─ Settings.cs
+│  └─ assets/penguin.png  // hazır sprite sheet
+├─ PLAN.md
+├─ CLAUDE.md
+├─ tools/penguin.py       // sprite üretici (Python + Pillow)
+└─ README.md
+```
+
+## 8. Aşamalar (sırayla, her biri test edilip commit'lenir)
+
+- [ ] **Aşama 1 — İskelet:** Boş WinForms projesi, kenarlıksız şeffaf pencere, ekranın altında duran tek bir sabit penguen resmi. RAM ölçümü.
+- [ ] **Aşama 2 — Canlanma:** Sprite animasyonu, yürüme, oturma, uyuma, sürükleme. Uyurken timer'ın durduğunu doğrula (CPU %0).
+- [ ] **Aşama 3 — Menü + tepsi ikonu:** Sol tık menüsü, sistem tepsisi ikonu, Çıkış.
+- [ ] **Aşama 4 — Dosya bul:** Windows Search ile arama penceresi.
+- [ ] **Aşama 5a — Artık tarama:** Yüklü program listesi + artık adaylarını bulma ve listeleme (henüz silme YOK). Kullanıcı listeyi kontrol eder, yanlış eşleşmeler düzeltilir.
+- [ ] **Aşama 5b — Onaylı temizlik:** Çöp Kutusu'na gönderme, temp, log. Güvenlik kuralları test edilir (sahte bir Unity projesi klasörüyle korumanın çalıştığı denenir).
+- [ ] **Aşama 6 — Ayarlar:** Windows ile başlat, boyut, settings.json.
+- [ ] **Aşama 7 — Cila:** Gerçek pixel-art penguen, konuşma balonları ("Buldum! 🐾", "120 MB temizledim!"), Release build, README'ye ekran görüntüsü.
+
+## 9. İleride (şimdilik YAPMA)
+
+- Nova sesli asistanla entegrasyon (penguen Nova'nın yüzü olur)
+- Mac sürümü
+- Birden fazla karakter / kostüm
