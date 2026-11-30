@@ -74,7 +74,7 @@ Herhangi ──(tıklama)──► Menü açılır (penguen "happy" animasyonu)
    **Tarayıcı çerezlerine / verilerine DOKUNULMAZ.**
    Her kalemin yanında boyutu gösterilir, toplam "X MB kazanacaksın".
 
-   **İleride (Aşama 7 sonrası):** Pati içinden "Program kaldır" → programın kendi kaldırıcısını (`UninstallString`) çalıştırır, bitince o programın artıklarını otomatik tarar.
+   **Program kaldır (Aşama 5e):** Pati içinden "Program kaldır" → programın kendi kaldırıcısını (`UninstallString`) çalıştırır, bitince o programın artıklarını otomatik tarar.
 3. **🔋 Cihaz şarjları** — Bağlı kablosuz cihazların (Bluetooth kulaklık, mouse, klavye, kumanda…) pil yüzdesini listeler.
    - Windows'un Ayarlar'da gösterdiği pil bilgisi cihaz özelliğinden okunur (SetupAPI / `CM_Get_DevNode_Property`, P/Invoke). İnternet yok, NuGet yok, ağır WinRT SDK yok.
    - Sadece menü açılınca okunur; arka planda takip edilmez.
@@ -129,6 +129,8 @@ pati/
 │  ├─ PenguinBrain.cs       // durum makinesi, timer yönetimi
 │  ├─ Sprites.cs            // sprite sheet yükleme/kesme
 │  ├─ Native.cs             // P/Invoke (UpdateLayeredWindow vb.)
+│  ├─ Theme.cs              // ortak renkler, yazı tipleri, koyu başlık/menü
+│  ├─ ShellIcons.cs         // sistem dosya ikonları (ek bellek yok)
 │  ├─ Features/
 │  │  ├─ FileSearch.cs      // Windows Search + yedek arama
 │  │  ├─ SearchForm.cs
@@ -137,7 +139,8 @@ pati/
 │  │  ├─ KnownApps.cs       // bilinen programların artık yolları
 │  │  ├─ SafetyGuard.cs     // korunan yollar + proje koruması
 │  │  ├─ Cleaner.cs         // silme (Çöp Kutusu) + log
-│  │  └─ CleanerForm.cs
+│  │  ├─ CleanerForm.cs
+│  │  └─ UninstallForm.cs   // Aşama 5e
 │  ├─ Settings.cs
 │  └─ assets/penguin.png  // hazır sprite sheet
 ├─ PLAN.md
@@ -152,10 +155,12 @@ pati/
 - [x] **Aşama 2 — Canlanma:** Sprite animasyonu, oturma, uyuma, tıklayınca zıplama, sürükleme (rastgele yürüme yok). Uyurken timer'ın durduğunu doğrula (CPU %0). ✅ Ölçüm: ~11 MB RAM, uyurken %0 CPU.
 - [x] **Aşama 3 — Menü + tepsi ikonu:** Sol tık menüsü, sistem tepsisi ikonu, Çıkış. Tam ekran uygulamada penguenin gizlenip durması. ✅ Ölçüm: ~7 MB RAM.
 - [x] **Aşama 4 — Dosya bul:** Windows Search ile arama penceresi. ✅ Ölçüm: boşta ~8,7 MB, arama penceresi açıkken ~17 MB, kapanınca geri iner.
+- [x] **Aşama 4.5 — Modern arayüz:** Ortak koyu tema (penguen renkleri: gece laciverti, kar beyazı, gaga turuncusu), Windows 11 koyu başlık çubuğu + yuvarlak köşeler (DWM), koyu menüler. Dosya bul ekranı yeniden tasarlanır: penguenli başlık, gerçek dosya ikonları, okunur yol (Masaüstü › Ömer › CV), göreli tarih, boş durum ekranı, klavye kısayolları. Ek RAM harcamadan (WebView yok).
 - [ ] **Aşama 5a — Artık tarama:** Yüklü program listesi + artık adaylarını bulma ve listeleme (henüz silme YOK). Kullanıcı listeyi kontrol eder, yanlış eşleşmeler düzeltilir.
 - [ ] **Aşama 5b — Onaylı temizlik:** Çöp Kutusu'na gönderme, temp, log. Güvenlik kuralları test edilir (sahte bir Unity projesi klasörüyle korumanın çalıştığı denenir).
 - [ ] **Aşama 5c — Cihaz şarjları:** Kablosuz cihazların pil yüzdesi listesi (Bluetooth, SetupAPI).
 - [ ] **Aşama 5d — Güncellemeler:** Önce çevrimdışı sistem/sürücü raporu; sonra butonla Windows Update (sürücüler dahil) + winget kontrolü; onaylananları indir/kur.
+- [ ] **Aşama 5e — Program kaldır:** Yüklü programlar listesi (boyut, kurulum tarihi, son kullanım — UserAssist kaydından, biliniyorsa); "uzun süredir kullanılmayanlar" öne çıkarılır (örn. denemek için kurulup unutulan Python + eklentisi). Seçilen programın kendi kaldırıcısı (`UninstallString`) çalıştırılır, bitince o programın artıkları otomatik taranır. Windows bileşenleri / sürücüler / sistem uygulamaları listede gösterilmez (`SystemComponent=1`, `ParentKeyName` olanlar).
 - [ ] **Aşama 6 — Ayarlar:** Windows ile başlat, boyut, settings.json.
 - [ ] **Aşama 7 — Cila:** Gerçek pixel-art penguen, konuşma balonları ("Buldum! 🐾", "120 MB temizledim!"), Release build, README'ye ekran görüntüsü.
 

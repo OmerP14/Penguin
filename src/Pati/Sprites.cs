@@ -44,6 +44,21 @@ internal sealed class Sprites : IDisposable
 
     public IntPtr Get(Anim anim, int frame) => _frames[(int)anim][frame];
 
+    /// <summary>Pencerelerde (arama vb.) göstermek için tek kareyi normal Bitmap olarak üretir.</summary>
+    public static Bitmap RenderFrame(Anim anim, int frame, int scale)
+    {
+        using var stream = typeof(Sprites).Assembly.GetManifestResourceStream("Pati.penguin.png")!;
+        using var sheet = new Bitmap(stream);
+        int size = FrameSize * scale;
+        var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bmp);
+        g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        g.DrawImage(sheet, new Rectangle(0, 0, size, size),
+            new Rectangle(frame * FrameSize, (int)anim * FrameSize, FrameSize, FrameSize), GraphicsUnit.Pixel);
+        return bmp;
+    }
+
     private IntPtr ToHBitmap(Bitmap sheet, int row, int col)
     {
         using var frame = new Bitmap(Size, Size, PixelFormat.Format32bppArgb);

@@ -50,6 +50,9 @@ internal sealed class PenguinMenu : IDisposable
                 ToggleHidden();
         };
         _tray.Visible = true;
+
+        Theme.ApplyMenu(_menu);
+        Theme.ApplyMenu(_trayMenu);
     }
 
     /// <summary>Pati'nin pencerelerinde kullanılan penguen ikonu.</summary>
