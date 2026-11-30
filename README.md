@@ -1,4 +1,4 @@
-# 🐾 Pati
+# 🐧 Penguin
 
 Windows masaüstünde, görev çubuğunun üstünde yaşayan küçük bir penguen. Ona tıkla; dosyanı bulsun, kaldırdığın programların geride bıraktığı çöpleri temizlesin (projelerine dokunmadan).
 
@@ -14,5 +14,5 @@ Windows masaüstünde, görev çubuğunun üstünde yaşayan küçük bir pengue
 
 ## Geliştirme
 ```
-dotnet run --project src/Pati
+dotnet run --project src/Penguin
 ```

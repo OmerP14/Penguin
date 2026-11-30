@@ -1,0 +1,183 @@
+namespace Penguin;
+
+/// <summary>
+/// Ayarlar penceresi. Her satır: başlık, kısa açıklama, sağda aç/kapa anahtarı ya da seçenek grubu.
+/// Değişiklik anında uygulanır ve kaydedilir (Kaydet butonu yok). Uzunsa kaydırılır.
+/// </summary>
+internal sealed class SettingsForm : Form
+{
+    private readonly Settings _settings;
+    private readonly Action _apply;
+    private readonly TableLayoutPanel _rows = new();
+
+    public SettingsForm(Settings settings, Action apply, Icon icon)
+    {
+        _settings = settings;
+        _apply = apply;
+
+        AutoScaleMode = AutoScaleMode.None;
+        Theme.ApplyWindow(this);
+        Text = L.T("Ayarlar", "Settings");
+        Icon = icon;
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        MaximizeBox = false;
+        MinimizeBox = false;
+        StartPosition = FormStartPosition.CenterScreen;
+        KeyPreview = true;
+
+        _rows.Dock = DockStyle.Fill;
+        _rows.ColumnCount = 2;
+        _rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        _rows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _rows.Padding = new Padding(S(24), S(16), S(24), S(16));
+        _rows.BackColor = Theme.Night;
+        _rows.AutoScroll = true;
+        Controls.Add(_rows);
+        Theme.DarkScrollbars(_rows);
+
+        AddSection(L.T("Genel", "General"));
+        AddChoice(L.T("Dil", "Language"),
+            L.T("Değişiklik menüde hemen, açık pencerelerde yeniden açınca görünür.",
+                "Applies to the menu right away, and to open windows when you reopen them."),
+            new[] { L.T("Otomatik", "Automatic"), "Türkçe", "English" },
+            () => _settings.Language switch { "tr" => 1, "en" => 2, _ => 0 },
+            i => _settings.Language = i switch { 1 => "tr", 2 => "en", _ => "auto" });
+        AddToggle(
+            L.T("Windows ile birlikte başlasın", "Start with Windows"),
+            L.T("Bilgisayarı açınca penguen kendiliğinden gelir.", "The penguin appears on its own when you turn on the computer."),
+            () => _settings.StartWithWindows, v => _settings.StartWithWindows = v);
+
+        AddSection(L.T("Penguen", "Penguin"));
+        AddChoice(L.T("Boyut", "Size"),
+            L.T("Penguenin ekrandaki büyüklüğü.", "How big the penguin is on screen."),
+            new[] { L.T("Küçük", "Small"), L.T("Orta", "Medium"), L.T("Büyük", "Large") },
+            () => Math.Clamp(_settings.PenguinSize, 1, 3) - 1,
+            i => _settings.PenguinSize = i + 1);
+        AddToggle(
+            L.T("Yerini hatırlasın", "Remember its place"),
+            L.T("Sürüklediğin yerde açılır. Kapalıysa hep sağ altta başlar.", "Opens where you last dragged it. If off, it always starts at the bottom right."),
+            () => _settings.RememberPosition, v =>
+            {
+                _settings.RememberPosition = v;
+                if (!v) { _settings.PositionX = null; _settings.PositionY = null; }
+            });
+        AddToggle(
+            L.T("Pencerelerin üstünde dursun", "Stay on top of windows"),
+            L.T("Kapatırsan penguen pencerelerin arkasında kalır; masaüstüne dönünce görünür. Menüye her zaman tepsi ikonundan ulaşabilirsin.",
+                "If off, the penguin stays behind windows and shows when you go back to the desktop. The tray icon always opens the menu."),
+            () => _settings.AlwaysOnTop, v => _settings.AlwaysOnTop = v);
+        AddToggle(
+            L.T("Tam ekran video ve oyunlarda gizlen", "Hide during full-screen video and games"),
+            L.T("YouTube'u tam ekran yaptığında ya da bir oyun açtığında penguen kaybolur ve tamamen durur.",
+                "When you go full screen on YouTube or open a game, the penguin disappears and stops completely."),
+            () => _settings.HideInFullscreen, v => _settings.HideInFullscreen = v);
+
+        AddSection(L.T("Cihaz şarjları", "Device batteries"));
+        AddToggle(
+            L.T("Şarj süresi tahmini", "Charge time estimate"),
+            L.T("Şarj olurken ne zaman dolacağını, pildeyken ne kadar yeteceğini tahmin eder. Bunun için penguen 30 dakikada bir cihazlarına sessizce sorar.",
+                "Estimates when a device will be full and how long its battery will last. The penguin quietly checks your devices every 30 minutes for this."),
+            () => _settings.BatteryEstimates, v => _settings.BatteryEstimates = v);
+
+        AddSection(L.T("Kopyalama", "Copying"));
+        AddToggle(
+            L.T("Seçtiğim metni otomatik kopyala", "Copy selected text automatically"),
+            L.T("Fareyle bir metni seçtiğinde panoya kendiliğinden kopyalanır. Terminal pencerelerinde çalışmaz.",
+                "Text you select with the mouse is copied to the clipboard on its own. Doesn't work in terminal windows."),
+            () => _settings.CopyOnSelect, v => _settings.CopyOnSelect = v);
+        AddToggle(
+            L.T("Ekran görüntülerini panoya al", "Put screenshots on the clipboard"),
+            L.T("Win+PrtSc ya da Xbox Game Bar ile aldığın görüntü hemen panoya gelir; Ctrl+V ile yapıştırabilirsin.",
+                "Screenshots taken with Win+PrtSc or Xbox Game Bar go straight to the clipboard; paste them with Ctrl+V."),
+            () => _settings.CopyScreenshots, v => _settings.CopyScreenshots = v);
+
+        // Son satır kalan boşluğu doldursun (satırlar üste yaslı kalsın).
+        _rows.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _rows.Controls.Add(new Panel { Height = 1, BackColor = Theme.Night }, 0, _rows.RowCount);
+        _rows.RowCount++;
+
+        var wa = Screen.PrimaryScreen!.WorkingArea;
+        ClientSize = new Size(S(640), Math.Min(S(760), wa.Height - S(80)));
+    }
+
+    // Dil değişince yeniden kurulurken kaydırma yeri korunur.
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public int ScrollOffset { get => -_rows.AutoScrollPosition.Y; set => _rows.AutoScrollPosition = new Point(0, value); }
+
+    private int S(int logical) => LogicalToDeviceUnits(logical);
+
+    private void Changed()
+    {
+        _settings.Save();
+        _apply();
+    }
+
+    private void AddSection(string title)
+    {
+        var label = new Label
+        {
+            Text = title, Font = Theme.Title, ForeColor = Theme.Snow, AutoSize = true,
+            Margin = new Padding(0, _rows.Controls.Count == 0 ? 0 : S(10), 0, S(10)),
+        };
+        _rows.Controls.Add(label, 0, _rows.RowCount);
+        _rows.SetColumnSpan(label, 2);
+        _rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _rows.RowCount++;
+    }
+
+    private (Panel Panel, Label Title) TextBlock(string title, string description)
+    {
+        var text = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Night, Margin = new Padding(0, 0, S(16), S(16)) };
+        var titleLabel = new Label { Text = title, Font = Theme.Strong, ForeColor = Theme.Snow, AutoSize = true, Location = new Point(0, 0) };
+        var descLabel = new Label
+        {
+            Text = description, Font = Theme.Small, ForeColor = Theme.Mist, AutoSize = true,
+            MaximumSize = new Size(S(270), 0), Location = new Point(0, S(24)),
+        };
+        text.Controls.Add(titleLabel);
+        text.Controls.Add(descLabel);
+        text.Height = S(24) + descLabel.PreferredHeight + S(4);
+        return (text, titleLabel);
+    }
+
+    private void AddToggle(string title, string description, Func<bool> get, Action<bool> set)
+    {
+        var (text, titleLabel) = TextBlock(title, description);
+        var toggle = new ToggleSwitch
+        {
+            Checked = get(), Size = new Size(S(64), S(32)),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right, Margin = new Padding(0, S(2), 0, 0), AccessibleName = title,
+        };
+        toggle.CheckedChanged += (_, _) => { set(toggle.Checked); Changed(); };
+        titleLabel.Cursor = Cursors.Hand;
+        titleLabel.Click += (_, _) => toggle.Checked = !toggle.Checked;
+
+        _rows.Controls.Add(text, 0, _rows.RowCount);
+        _rows.Controls.Add(toggle, 1, _rows.RowCount);
+        _rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _rows.RowCount++;
+    }
+
+    private void AddChoice(string title, string description, string[] options, Func<int> get, Action<int> set)
+    {
+        var (text, _) = TextBlock(title, description);
+        var seg = new Segmented
+        {
+            Options = options, Size = new Size(S(290), S(34)),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right, Margin = new Padding(0, S(2), 0, 0), AccessibleName = title,
+        };
+        seg.Selected = get();
+        seg.SelectedChanged += (_, _) => { set(seg.Selected); Changed(); };
+
+        _rows.Controls.Add(text, 0, _rows.RowCount);
+        _rows.Controls.Add(seg, 1, _rows.RowCount);
+        _rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _rows.RowCount++;
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Escape) { Close(); return true; }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+}

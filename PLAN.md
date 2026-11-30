@@ -1,4 +1,4 @@
-# Pati — Masaüstü Penguen Asistanı (Windows)
+# Penguin — Masaüstü Penguen Asistanı (Windows) — eski adı: Pati
 
 Görev çubuğunun üstünde yaşayan, sevimli bir penguen. Tıklayınca menü açar: dosya bulur, kaldırılmış programların geride bıraktığı çöp dosyaları temizler.
 **Ana kural: neredeyse sıfır kaynak.** Tamamen yerel çalışır. İnternete **sadece** kullanıcı "Güncellemeleri kontrol et" dediğinde bağlanır (Windows Update / winget üzerinden); iş bitince yine çevrimdışıdır.
@@ -109,7 +109,7 @@ Ayrıca bildirim alanında (sistem tepsisi) küçük bir ikon: Göster/Gizle, Ç
 
 ## 6. Sprite'lar / Görseller
 
-- **Hazır:** `src/Pati/assets/penguin.png` — orijinal pixel-art penguen sprite sheet'i (`tools/penguin.py` ile üretildi, istenirse oradan yeniden üretilir).
+- **Hazır:** `src/Penguin/assets/penguin.png` — orijinal pixel-art penguen sprite sheet'i (`tools/penguin.py` ile üretildi, istenirse oradan yeniden üretilir).
   - Her kare **40×40 px**, şeffaf arka plan (altta yarı saydam gölge dahil). Ekranda **2× ölçekle** (80×80) `NearestNeighbor` interpolasyonla çizilecek (piksel görünümü bozulmasın).
   - Satırlar (yukarıdan aşağı), her satırda soldan sağa kareler:
     - Satır 0 `idle`: 4 kare (4. kare göz kırpma)
@@ -124,8 +124,8 @@ Ayrıca bildirim alanında (sistem tepsisi) küçük bir ikon: Göster/Gizle, Ç
 
 ```
 pati/
-├─ src/Pati/
-│  ├─ Pati.csproj
+├─ src/Penguin/
+│  ├─ Penguin.csproj
 │  ├─ Program.cs
 │  ├─ PenguinWindow.cs      // katmanlı pencere, çizim, sürükleme
 │  ├─ PenguinBrain.cs       // durum makinesi, timer yönetimi
@@ -163,10 +163,10 @@ pati/
 - [x] **Aşama 5b — Onaylı temizlik:** Çöp Kutusu'na gönderme, temp, log. Güvenlik kuralları test edilir (sahte bir Unity projesi klasörüyle korumanın çalıştığı denenir). ✅ Onay penceresi, silmeden önce yeniden doğrulama, Çöp Kutusu / kalıcı ayrımı, UAC yardımcı süreci, log.txt, Geri Dönüşüm Kutusu boşaltma, eski ekran görüntüleri (işaretsiz). Sahte Unity/git projesi, Masaüstü, AppData\Microsoft ve kök yollarla güvenlik testi geçti.
 - [x] **Aşama 5c — Cihaz şarjları:** Razer cihazlar (USB alıcı/kablo): Razer'ın kendi pil sorgusu, HID özellik raporu, sadece GET (fare/klavye 90 bayt 07 80/07 84; BlackShark V3 X kulaklık 64 bayt rapor 0x07). Bluetooth: Windows pil özelliği (DEVPKEY_Bluetooth_Battery). Sadece pencere açılınca/Yenile ile okunur; pencere açıkken bir cihaz şarjdaysa 20 sn.de bir sessizce yenilenir (kapanınca durur); penguen 30 dakikada bir sessizce pil kaydı alır (gizliyken / tam ekranda durur). Razer hassas değeri (0-255) kullanılır → şarj tahmini ~1 dakikada. Pil geçmişi (`pil-gecmisi.json`) ile tahmini şarj süresi ("~40 dk içinde dolar") ve kalan kullanım ("~2 gün yeter").
 - [x] **Aşama 5d — Güncellemeler:** Önce çevrimdışı sistem/sürücü raporu; sonra butonla Windows Update (sürücüler dahil) + winget kontrolü; onaylananları indir/kur. ✅ Çevrimdışı rapor (donanım + sürücü sürüm/tarih, 2+ yıllık işareti); Windows Update COM araması (Windows + sürücü; sürücüler ve önizlemeler varsayılan işaretsiz), winget tablosu (dilden bağımsız ayrıştırma); kurulum: Windows güncellemeleri tek UAC ile yönetici yardımcısında (kendi araması), programlar winget ile sırayla; asla kendiliğinden yeniden başlatmaz.
-- [x] **Aşama 5e — Program kaldır:** Yüklü programlar (boyut, yayıncı, sürüm, yaklaşık "son çalışma": UserAssist + exe son erişim zamanı; güncelleyici/kaldırıcı exe'leri hariç). "Uzun süredir çalışmamış olanlar" (2+ ay) öne çıkar; arama kutusu. Windows bileşenleri, sürücü paketleri, güncellemeler ve paylaşılan parçalar (Visual C++, .NET Runtime, WebView2, CLR Types…) gösterilmez. Onaydan sonra programın KENDİ kaldırıcısı açılır (MSI: /I → /X); kaldırıcı açıkken 2 sn'de bir kaydın silinip silinmediğine bakılır (en fazla 20 dk, "Beklemeyi bırak"). Bitince Temizlik açılır; az önce kaldırılan programın artıkları yeni değişmiş olsa da 🟢 gösterilir. Program ikonları exe'den okunmaz (son erişim zamanını bozmasın diye). **Kaldırıcısı yoksa / çalışmadıysa "Pati kaldırsın":** klasör Çöp Kutusu'na + Başlat kısayolları + kaldırma kaydı (yedekli); klasör sadece Program Files / AppData altındaysa, ortak bir klasör değilse, proje içermiyorsa ve çalışan program yoksa (sahte programlarla test edildi).
-- [ ] **Aşama 6 — Ayarlar:** Windows ile başlat, boyut, settings.json.
+- [x] **Aşama 5e — Program kaldır:** Yüklü programlar (boyut, yayıncı, sürüm, yaklaşık "son çalışma": UserAssist + exe son erişim zamanı; güncelleyici/kaldırıcı exe'leri hariç). "Uzun süredir çalışmamış olanlar" (2+ ay) öne çıkar; arama kutusu. Windows bileşenleri, sürücü paketleri, güncellemeler ve paylaşılan parçalar (Visual C++, .NET Runtime, WebView2, CLR Types…) gösterilmez. Onaydan sonra programın KENDİ kaldırıcısı açılır (MSI: /I → /X); kaldırıcı açıkken 2 sn'de bir kaydın silinip silinmediğine bakılır (en fazla 20 dk, "Beklemeyi bırak"). Bitince Temizlik açılır; az önce kaldırılan programın artıkları yeni değişmiş olsa da 🟢 gösterilir. Program ikonları exe'den okunmaz (son erişim zamanını bozmasın diye). **Kaldırıcısı yoksa / çalışmadıysa "Penguin kaldırsın":** klasör Çöp Kutusu'na + Başlat kısayolları + kaldırma kaydı (yedekli); klasör sadece Program Files / AppData altındaysa, ortak bir klasör değilse, proje içermiyorsa ve çalışan program yoksa (sahte programlarla test edildi).
+- [x] **Aşama 6 — Ayarlar:** Dil (Otomatik / Türkçe / English), Windows ile başlat (HKCU Run), penguen boyutu (Küçük / Orta / Büyük; ayakları yerinde kalır), yerini hatırla; tüm ayarlar tek, kaydırılabilir pencerede, settings.json. Tek kopya (ikinci Penguin açılmaz).
 - [ ] **Aşama 7 — Cila:** Gerçek pixel-art penguen, konuşma balonları ("Buldum! 🐾", "120 MB temizledim!"), Release build, README'ye ekran görüntüsü.
-- [ ] **Aşama 8 — İsim + dil:** Uygulamanın adı "Pati" yerine **"Penguin"** olur (exe, tepsi, pencereler, `%APPDATA%` klasörü — eski ayarlar/log taşınır). Tüm yazılar tek bir dil dosyasından gelir; Ayarlar'dan **Türkçe / English** seçilir (varsayılan: Windows dili).
+- [x] **Aşama 8 — İsim + dil:** Uygulamanın adı "Pati" yerine **"Penguin"** (exe, `src/Penguin`, tepsi, pencereler, `%APPDATA%\Penguin` — eski `Pati` klasörü ilk açılışta taşınır). Tüm yazılar `L.T("Türkçe", "English")` ile iki dilli; sayı ve tarih biçimi de dile uyar; Ayarlar'dan **Otomatik / Türkçe / English** (Aşama 6 ile birlikte yapıldı).
 
 ## 9. İleride (şimdilik YAPMA)
 

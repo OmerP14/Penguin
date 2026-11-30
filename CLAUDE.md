@@ -1,4 +1,4 @@
-# CLAUDE.md — Pati projesi için talimatlar
+# CLAUDE.md — Penguin projesi için talimatlar (eski adı: Pati)
 
 Tüm plan `PLAN.md` dosyasında. İşe başlamadan önce onu oku.
 
@@ -15,6 +15,6 @@ Tüm plan `PLAN.md` dosyasında. İşe başlamadan önce onu oku.
 - Her aşama bitince `PLAN.md`'deki ilgili kutuyu `[x]` yap ve anlamlı bir commit mesajıyla commit'le.
 
 ## Komutlar
-- Derle: `dotnet build src/Pati`
-- Çalıştır: `dotnet run --project src/Pati`
-- Yayınla: `dotnet publish src/Pati -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true`
+- Derle: `dotnet build src/Penguin`
+- Çalıştır: `dotnet run --project src/Penguin`
+- Yayınla: `dotnet publish src/Penguin -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true`
