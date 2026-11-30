@@ -13,8 +13,8 @@ internal sealed class PenguinMenu : IDisposable
     private readonly ContextMenuStrip _trayMenu = new();
     private readonly NotifyIcon _tray = new();
     private readonly ToolStripMenuItem _showHideItem;
-    private readonly IntPtr _hIcon;
-    private readonly Icon _icon;
+    private readonly Icon _icon;      // çok boyutlu (16-256 px): pencereler + görev çubuğu
+    private readonly Icon _trayIcon;  // tepsi için küçük boyut
 
     public PenguinMenu(PenguinWindow window)
     {
@@ -25,10 +25,10 @@ internal sealed class PenguinMenu : IDisposable
         _showHideItem = new ToolStripMenuItem("", null, (_, _) => ToggleHidden());
         Rebuild();
 
-        _hIcon = CreatePenguinIconHandle();
-        _icon = Icon.FromHandle(_hIcon);
+        _icon = LoadAppIcon();
+        _trayIcon = new Icon(_icon, SystemInformation.SmallIconSize);
 
-        _tray.Icon = _icon;
+        _tray.Icon = _trayIcon;
         _tray.Text = "Penguin";
         _tray.ContextMenuStrip = _trayMenu;
         _tray.MouseClick += (_, e) =>
@@ -87,22 +87,11 @@ internal sealed class PenguinMenu : IDisposable
 
     private void ToggleHidden() => _window.SetUserHidden(!_window.UserHidden);
 
-    /// <summary>Sprite sheet'in ilk karesinden küçük bir tepsi ikonu üretir.</summary>
-    private static IntPtr CreatePenguinIconHandle()
+    /// <summary>Exe'ye gömülü penguen ikonu (penguin.ico, 16-256 px).</summary>
+    private static Icon LoadAppIcon()
     {
-        int size = SystemInformation.SmallIconSize.Width;
-        using var stream = typeof(PenguinMenu).Assembly.GetManifestResourceStream("Penguin.penguin.png")!;
-        using var sheet = new Bitmap(stream);
-        using var bmp = new Bitmap(size, size);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            // Gölgeyi dışarıda bırakmak için karenin üst kısmını biraz kırp.
-            g.DrawImage(sheet, new Rectangle(0, 0, size, size),
-                new Rectangle(2, 0, Sprites.FrameSize - 4, Sprites.FrameSize - 4), GraphicsUnit.Pixel);
-        }
-        return bmp.GetHicon();
+        using var stream = typeof(PenguinMenu).Assembly.GetManifestResourceStream("Penguin.penguin.ico")!;
+        return new Icon(stream);
     }
 
     public void Dispose()
@@ -111,7 +100,7 @@ internal sealed class PenguinMenu : IDisposable
         _tray.Dispose();
         _menu.Dispose();
         _trayMenu.Dispose();
+        _trayIcon.Dispose();
         _icon.Dispose();
-        Native.DestroyIcon(_hIcon);
     }
 }

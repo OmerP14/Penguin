@@ -16,6 +16,9 @@ internal sealed class Settings
     /// <summary>İlk açılış selamı gösterildi mi?</summary>
     public bool Welcomed { get; set; }
 
+    /// <summary>Penguenin konuşma balonları ("1,2 GB temizledim!").</summary>
+    public bool SpeechBubbles { get; set; } = true;
+
     /// <summary>Windows açılınca penguen de başlasın (HKCU\...\Run).</summary>
     public bool StartWithWindows { get; set; }
 

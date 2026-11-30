@@ -168,6 +168,10 @@ internal sealed class PenguinWindow : Form
     {
         base.OnShown(e);
         _shown = true;
+        // Açılıştaki derlemenin (JIT) kullandığı belleği birkaç saniye sonra bir kez bırak.
+        var startupTrim = new System.Windows.Forms.Timer { Interval = 8000 };
+        startupTrim.Tick += (_, _) => { startupTrim.Stop(); startupTrim.Dispose(); ReleaseMemory(); };
+        startupTrim.Start();
         if (!_settings.Welcomed)
         {
             _settings.Welcomed = true;
@@ -295,7 +299,7 @@ internal sealed class PenguinWindow : Form
     /// </summary>
     public void Say(string text)
     {
-        if (!Visible || _userHidden || _fullscreen || string.IsNullOrWhiteSpace(text)) return;
+        if (!_settings.SpeechBubbles || !Visible || _userHidden || _fullscreen || string.IsNullOrWhiteSpace(text)) return;
         if (_bubble is not { IsDisposed: false })
         {
             _bubble = new SpeechBubble();
@@ -351,11 +355,20 @@ internal sealed class PenguinWindow : Form
     }
 
     /// <summary>Bir pencere kapandıktan sonra belleği bir kez toplayıp Windows'a geri ver.</summary>
-    private void CollectSoon() => BeginInvoke(() =>
+    private void CollectSoon() => BeginInvoke(ReleaseMemory);
+
+    /// <summary>
+    /// Boşa çıkınca belleği bırak: .NET çöp toplama + kullanılmayan sayfaları Windows'a geri ver.
+    /// Açık bir pencere varsa sadece çöp toplanır (açık pencere hemen yavaşlamasın).
+    /// </summary>
+    public void ReleaseMemory()
     {
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers(); // COM nesneleri (arama) serbest kalsın
-    });
+        GC.Collect();
+        bool anyWindow = Application.OpenForms.Cast<Form>().Any(f => f != this && f is not SpeechBubble && f.Visible);
+        if (!anyWindow) Native.TrimWorkingSet();
+    }
 
     private Features.UninstallForm? _uninstallForm;
 

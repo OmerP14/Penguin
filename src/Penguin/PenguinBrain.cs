@@ -155,6 +155,7 @@ internal sealed class PenguinBrain : IDisposable
             // Uykuya daldı: animasyonu dondur, timer'ı durdur → CPU %0.
             _window.Draw(_sprites.Get(Anim.Sleep, 1));
             _animTimer.Stop();
+            _window.ReleaseMemory(); // uyurken bellek de en aza insin
             _wakeTimer.Interval = _rng.Next(WakeMinMs, WakeMaxMs);
             _wakeTimer.Start(); // tek seferlik: Tick'te WakeUp() onu durdurur
             return;

@@ -31,6 +31,7 @@
   <ItemGroup>
     <!-- Sprite sheet exe'nin içine gömülür (single-file yayın için) -->
     <EmbeddedResource Include="assets\penguin.png" LogicalName="Penguin.penguin.png" />
+    <EmbeddedResource Include="assets\penguin.ico" LogicalName="Penguin.penguin.ico" />
   </ItemGroup>
 
 </Project>

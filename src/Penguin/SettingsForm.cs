@@ -62,6 +62,11 @@ internal sealed class SettingsForm : Form
                 if (!v) { _settings.PositionX = null; _settings.PositionY = null; }
             });
         AddToggle(
+            L.T("Konuşma balonları", "Speech bubbles"),
+            L.T("Bir iş bitince penguen küçük bir balonla haber verir (\"1,2 GB temizledim!\", düşük pil…).",
+                "The penguin tells you with a small bubble when something finishes (\"Cleaned 1.2 GB!\", low battery…)."),
+            () => _settings.SpeechBubbles, v => _settings.SpeechBubbles = v);
+        AddToggle(
             L.T("Pencerelerin üstünde dursun", "Stay on top of windows"),
             L.T("Kapatırsan penguen pencerelerin arkasında kalır; masaüstüne dönünce görünür. Menüye her zaman tepsi ikonundan ulaşabilirsin.",
                 "If off, the penguin stays behind windows and shows when you go back to the desktop. The tray icon always opens the menu."),
@@ -90,6 +95,25 @@ internal sealed class SettingsForm : Form
             L.T("Win+PrtSc ya da Xbox Game Bar ile aldığın görüntü hemen panoya gelir; Ctrl+V ile yapıştırabilirsin.",
                 "Screenshots taken with Win+PrtSc or Xbox Game Bar go straight to the clipboard; paste them with Ctrl+V."),
             () => _settings.CopyScreenshots, v => _settings.CopyScreenshots = v);
+
+        AddSection(L.T("Kurulum", "Installation"));
+        if (!Installer.IsInstalled)
+            AddButton(
+                L.T("Bilgisayara kur", "Install on this computer"),
+                L.T("Başlat menüsüne eklenir ve Windows'un Yüklü uygulamalar listesinde görünür. Şu an exe nerede duruyorsa oradan çalışıyor.",
+                    "Adds Penguin to the Start menu and to Windows' installed apps. Right now it runs from wherever the exe is."),
+                L.T("Kur", "Install"), primary: true, InstallClicked);
+        else
+            AddButton(
+                L.T("Kurulu", "Installed"),
+                Installer.InstallDir,
+                L.T("Klasörü aç", "Open folder"), primary: false,
+                () => System.Diagnostics.Process.Start("explorer.exe", $"\"{Installer.InstallDir}\"")?.Dispose());
+        AddButton(
+            L.T("Penguin'i kaldır", "Uninstall Penguin"),
+            L.T("Kısayolu, ayarları, kayıtları ve \"Windows ile başlat\"ı siler. Temizlikte Çöp Kutusu'na taşıdıkların orada kalır.",
+                "Removes the shortcut, settings, logs and \"Start with Windows\". Things you moved to the Recycle Bin stay there."),
+            L.T("Kaldır", "Uninstall"), primary: false, UninstallClicked);
 
         // Son satır kalan boşluğu doldursun (satırlar üste yaslı kalsın).
         _rows.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -173,6 +197,58 @@ internal sealed class SettingsForm : Form
         _rows.Controls.Add(seg, 1, _rows.RowCount);
         _rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _rows.RowCount++;
+    }
+
+    private void AddButton(string title, string description, string buttonText, bool primary, Action click)
+    {
+        var (text, _) = TextBlock(title, description);
+        var button = new PillButton
+        {
+            Text = buttonText, Primary = primary, Size = new Size(S(130), S(36)),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right, Margin = new Padding(0, S(2), 0, 0),
+        };
+        button.Click += (_, _) => click();
+        _rows.Controls.Add(text, 0, _rows.RowCount);
+        _rows.Controls.Add(button, 1, _rows.RowCount);
+        _rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _rows.RowCount++;
+    }
+
+    private void InstallClicked()
+    {
+        if (!Installer.Install(out string? error))
+        {
+            using var fail = new ConfirmDialog(L.T("Kurulamadı", "Install failed"), error ?? "", L.T("Tamam", "OK"), Icon);
+            fail.ShowDialog(this);
+            return;
+        }
+        // Kurulan exe'yi başlat; o, bu kopya kapanana kadar bekler (tek kopya kuralı), sonra açılır.
+        if (!Installer.RunningFromInstallDir)
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Installer.InstalledExe, "--bekle") { UseShellExecute = true })?.Dispose();
+            Application.Exit();
+        }
+    }
+
+    private void UninstallClicked()
+    {
+        using (var dlg = new ConfirmDialog(
+                   L.T("Penguin kaldırılsın mı?", "Uninstall Penguin?"),
+                   L.T("Penguin, ayarları, kayıtları ve Başlat menüsü kısayolu silinecek ve Penguin kapanacak.",
+                       "Penguin, its settings, logs and Start menu shortcut will be removed, and Penguin will close."),
+                   L.T("Kaldır", "Uninstall"), Icon))
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+        string? portableExe = Installer.Uninstall();
+        if (portableExe != null)
+        {
+            using var info = new ConfirmDialog(L.T("Penguin kaldırıldı", "Penguin was removed"),
+                L.T($"Bu exe kurulum klasörü dışında duruyor; istersen kendin silebilirsin:\n{portableExe}",
+                    $"This exe is outside the install folder; you can delete it yourself:\n{portableExe}"),
+                L.T("Tamam", "OK"), Icon);
+            info.ShowDialog(this);
+        }
+        Application.Exit();
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)

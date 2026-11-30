@@ -127,6 +127,18 @@ internal static class Native
         }
     }
 
+    [DllImport("kernel32.dll")]
+    private static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr min, IntPtr max);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    /// <summary>
+    /// Kullanılmayan bellek sayfalarını Windows'a geri verir (Görev Yöneticisi'ndeki "Bellek" düşer).
+    /// Sadece boşa çıkınca çağrılır: pencere kapanınca ve penguen uykuya dalınca.
+    /// </summary>
+    public static void TrimWorkingSet() => SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1));
+
     [DllImport("user32.dll")]
     public static extern IntPtr GetDC(IntPtr hWnd);
 

@@ -57,7 +57,7 @@ Kaynaktan derleyip tek dosya exe oluşturmak için:
 dotnet publish src/Penguin -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
 ```
 
-`publish\Penguin.exe` dosyasını istediğin yere koyup çalıştır. Ayarlar'dan "Windows ile birlikte başlasın"ı açabilirsin.
+`publish\Penguin.exe` dosyasını çalıştır; olduğu yerden (taşınabilir) çalışır. Kalıcı kurmak için **Ayarlar › Kurulum › Kur**: exe `%LOCALAPPDATA%\Programs\Penguin` klasörüne kopyalanır, Başlat menüsüne eklenir ve Windows'un **Yüklü uygulamalar** listesinde görünür (yönetici izni gerekmez). Kaldırmak için **Ayarlar › Kurulum › Kaldır** ya da Windows Ayarlar › Uygulamalar › Penguin › Kaldır.
 
 Geliştirme sırasında:
 
@@ -77,4 +77,4 @@ C# / .NET 10, WinForms (WPF/Electron/WebView yok), NuGet paketi yok. Penguen ve 
 
 It uses about 14 MB of memory, 0% CPU when idle, and ships as a single 570 KB exe. It only goes online when you press "Check for updates", never deletes anything without your approval, and never touches system folders, your personal folders or your projects. The UI is available in Turkish and English (Settings → Language).
 
-Requires Windows 10/11 and the .NET 10 Desktop Runtime. Build with the `dotnet publish` command above.
+Requires Windows 10/11 and the .NET 10 Desktop Runtime. Build with the `dotnet publish` command above. The exe runs portably; **Settings › Installation › Install** copies it to `%LOCALAPPDATA%\Programs\Penguin`, adds a Start menu shortcut and an entry in Windows' installed apps (no admin needed). Uninstall from Settings or from Windows Settings › Apps.
