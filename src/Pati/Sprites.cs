@@ -3,40 +3,68 @@ using System.Drawing.Imaging;
 
 namespace Pati;
 
+/// <summary>Sprite sheet'teki satırlar (yukarıdan aşağı).</summary>
+internal enum Anim { Idle = 0, Walk = 1, Sleep = 2, Happy = 3 }
+
 /// <summary>
-/// penguin.png sprite sheet'ini (exe'ye gömülü) bir kez yükler ve kareleri keser.
-/// Izgara: 40×40 px kareler; satır 0 idle, 1 walk, 2 sleep, 3 happy.
+/// penguin.png sprite sheet'ini (exe'ye gömülü) açılışta bir kez yükler, tüm kareleri
+/// ölçekleyip GDI bitmap (HBITMAP) olarak cache'ler. Çizimde yeni bellek ayrılmaz.
+/// Izgara: 40×40 px kareler.
 /// </summary>
 internal sealed class Sprites : IDisposable
 {
     public const int FrameSize = 40;
 
-    private readonly Bitmap _sheet;
+    /// <summary>Her animasyonun kare sayısı (Anim sırasıyla).</summary>
+    private static readonly int[] FrameCounts = { 4, 4, 2, 4 };
 
-    public Sprites()
+    private readonly IntPtr[][] _frames;   // [anim][kare]
+
+    public int Scale { get; }
+    public int Size => FrameSize * Scale;
+
+    public static int FrameCount(Anim anim) => FrameCounts[(int)anim];
+
+    public Sprites(int scale)
     {
+        Scale = scale;
+
         using var stream = typeof(Sprites).Assembly.GetManifestResourceStream("Pati.penguin.png")
             ?? throw new InvalidOperationException("Gömülü sprite sheet bulunamadı: Pati.penguin.png");
-        using var loaded = new Bitmap(stream);
-        // Stream'den bağımsız, 32 bit ARGB bir kopya tut.
-        _sheet = loaded.Clone(new Rectangle(0, 0, loaded.Width, loaded.Height), PixelFormat.Format32bppArgb);
+        using var sheet = new Bitmap(stream);
+
+        _frames = new IntPtr[FrameCounts.Length][];
+        for (int a = 0; a < FrameCounts.Length; a++)
+        {
+            _frames[a] = new IntPtr[FrameCounts[a]];
+            for (int f = 0; f < FrameCounts[a]; f++)
+                _frames[a][f] = ToHBitmap(sheet, a, f);
+        }
     }
 
-    /// <summary>Verilen satır/sütundaki kareyi, piksel görünümünü bozmadan ölçekleyerek döndürür.</summary>
-    public Bitmap GetFrame(int row, int col, int scale)
+    public IntPtr Get(Anim anim, int frame) => _frames[(int)anim][frame];
+
+    private IntPtr ToHBitmap(Bitmap sheet, int row, int col)
     {
-        int size = FrameSize * scale;
-        var frame = new Bitmap(size, size, PixelFormat.Format32bppArgb);
-        using var g = Graphics.FromImage(frame);
-        g.InterpolationMode = InterpolationMode.NearestNeighbor;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-        g.CompositingMode = CompositingMode.SourceCopy;
-        g.DrawImage(_sheet,
-            new Rectangle(0, 0, size, size),
-            new Rectangle(col * FrameSize, row * FrameSize, FrameSize, FrameSize),
-            GraphicsUnit.Pixel);
-        return frame;
+        using var frame = new Bitmap(Size, Size, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(frame))
+        {
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.CompositingMode = CompositingMode.SourceCopy;
+            g.DrawImage(sheet,
+                new Rectangle(0, 0, Size, Size),
+                new Rectangle(col * FrameSize, row * FrameSize, FrameSize, FrameSize),
+                GraphicsUnit.Pixel);
+        }
+        // Color.FromArgb(0) → alpha kanalı korunur (UpdateLayeredWindow için premultiplied DIB).
+        return frame.GetHbitmap(Color.FromArgb(0));
     }
 
-    public void Dispose() => _sheet.Dispose();
+    public void Dispose()
+    {
+        foreach (var row in _frames)
+            foreach (var h in row)
+                Native.DeleteObject(h);
+    }
 }

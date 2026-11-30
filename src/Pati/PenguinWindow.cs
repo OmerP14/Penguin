@@ -2,12 +2,16 @@ namespace Pati;
 
 /// <summary>
 /// Kenarlıksız, her zaman üstte, görev çubuğunda ve Alt+Tab'da görünmeyen
-/// katmanlı (per-pixel alpha) pencere. Penguen burada çizilir.
+/// katmanlı (per-pixel alpha) pencere. Sadece çizim, konum ve fare işlerini yapar;
+/// ne zaman ne yapılacağına <see cref="PenguinBrain"/> karar verir.
 /// </summary>
 internal sealed class PenguinWindow : Form
 {
-    private readonly Sprites _sprites = new();
-    private int _scale;
+    private Sprites? _sprites;
+    private PenguinBrain? _brain;
+    private IntPtr _memDc;
+    private IntPtr _origBitmap;
+    private Point _pos;
 
     public PenguinWindow()
     {
@@ -17,6 +21,8 @@ internal sealed class PenguinWindow : Form
         StartPosition = FormStartPosition.Manual;
         Text = "Pati";
     }
+
+    public Sprites Sprites => _sprites!;
 
     protected override CreateParams CreateParams
     {
@@ -36,68 +42,65 @@ internal sealed class PenguinWindow : Form
         base.OnHandleCreated(e);
 
         // 2× ölçek, yüksek DPI ekranlarda tam sayı katına yuvarlanır (piksel-art bozulmasın).
-        _scale = Math.Max(1, (int)Math.Round(2.0 * DeviceDpi / 96.0));
-        int size = Sprites.FrameSize * _scale;
+        int scale = Math.Max(1, (int)Math.Round(2.0 * DeviceDpi / 96.0));
+        _sprites = new Sprites(scale);
+        int size = _sprites.Size;
 
         var wa = Screen.PrimaryScreen!.WorkingArea;
-        var pos = new Point(wa.Right - size - 120, wa.Bottom - size);
+        _pos = new Point(wa.Right - size - 120, wa.Bottom - size);
 
         // WinForms'un kendi Location/Size değerini de ayarla; yoksa Show() pencereyi (0,0)'a taşır.
-        Bounds = new Rectangle(pos, new Size(size, size));
+        Bounds = new Rectangle(_pos, new Size(size, size));
 
-        // Aşama 1: sabit tek kare (idle, kare 0).
-        using var frame = _sprites.GetFrame(row: 0, col: 0, _scale);
-        SetBitmap(frame, pos);
+        _memDc = Native.CreateCompatibleDC(IntPtr.Zero);
+        _origBitmap = Native.SelectObject(_memDc, _sprites.Get(Anim.Idle, 0));
+
+        _brain = new PenguinBrain(this);
+        _brain.Start();
     }
 
-    /// <summary>32 bit ARGB bitmap'i UpdateLayeredWindow ile pencereye basar.</summary>
-    private void SetBitmap(Bitmap bitmap, Point position)
+    /// <summary>Bir kareyi çizer. Pencerenin konumuna dokunmaz (sürüklemeyle çakışmasın).</summary>
+    public void Draw(IntPtr hBitmap)
     {
-        IntPtr screenDc = Native.GetDC(IntPtr.Zero);
-        IntPtr memDc = Native.CreateCompatibleDC(screenDc);
-        IntPtr hBitmap = IntPtr.Zero;
-        IntPtr oldBitmap = IntPtr.Zero;
-        try
-        {
-            // Color.FromArgb(0) → alpha kanalı korunur (premultiplied DIB).
-            hBitmap = bitmap.GetHbitmap(Color.FromArgb(0));
-            oldBitmap = Native.SelectObject(memDc, hBitmap);
+        if (_memDc == IntPtr.Zero)
+            return;
 
-            var size = new Native.SIZE(bitmap.Width, bitmap.Height);
-            var src = new Native.POINT(0, 0);
-            var dst = new Native.POINT(position.X, position.Y);
-            var blend = new Native.BLENDFUNCTION
-            {
-                BlendOp = Native.AC_SRC_OVER,
-                BlendFlags = 0,
-                SourceConstantAlpha = 255,
-                AlphaFormat = Native.AC_SRC_ALPHA,
-            };
+        Native.SelectObject(_memDc, hBitmap);
 
-            Native.UpdateLayeredWindow(Handle, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, Native.ULW_ALPHA);
-        }
-        finally
+        int s = _sprites!.Size;
+        var size = new Native.SIZE(s, s);
+        var src = new Native.POINT(0, 0);
+        var blend = new Native.BLENDFUNCTION
         {
-            Native.ReleaseDC(IntPtr.Zero, screenDc);
-            if (hBitmap != IntPtr.Zero)
-            {
-                Native.SelectObject(memDc, oldBitmap);
-                Native.DeleteObject(hBitmap);
-            }
-            Native.DeleteDC(memDc);
-        }
+            BlendOp = Native.AC_SRC_OVER,
+            SourceConstantAlpha = 255,
+            AlphaFormat = Native.AC_SRC_ALPHA,
+        };
+
+        Native.UpdateLayeredWindow(Handle, IntPtr.Zero, IntPtr.Zero, ref size, _memDc, ref src, 0, ref blend, Native.ULW_ALPHA);
     }
 
-    // Sol tıkla sürükle: Windows'a "başlık çubuğundan tutuldu" deriz, taşımayı sistem yapar
-    // (timer yok, ekstra CPU yok).
+    // Sol tık: sürükle-bırak. Taşımayı Windows yapar (timer yok, ekstra CPU yok).
+    // Fare hiç kıpırdamadan bırakıldıysa bu bir "tıklama"dır.
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (e.Button == MouseButtons.Left)
-        {
-            Native.ReleaseCapture();
-            Native.SendMessage(Handle, Native.WM_NCLBUTTONDOWN, Native.HTCAPTION, IntPtr.Zero);
-        }
+        if (e.Button != MouseButtons.Left || _brain is null)
+            return;
+
+        var before = _pos;
+
+        Native.ReleaseCapture();
+        Native.SendMessage(Handle, Native.WM_NCLBUTTONDOWN, Native.HTCAPTION, IntPtr.Zero); // bırakılana kadar döner
+
+        Native.GetWindowRect(Handle, out var r);
+        _pos = new Point(r.Left, r.Top);
+
+        bool moved = Math.Abs(_pos.X - before.X) > 3 || Math.Abs(_pos.Y - before.Y) > 3;
+        if (moved)
+            _brain.OnDragEnd();
+        else
+            _brain.OnClick();
     }
 
     // GEÇİCİ (Aşama 3'te menü + tepsi ikonu gelene kadar): sağ tık → kapat.
@@ -111,7 +114,16 @@ internal sealed class PenguinWindow : Form
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            _sprites.Dispose();
+        {
+            _brain?.Dispose();
+            if (_memDc != IntPtr.Zero)
+            {
+                Native.SelectObject(_memDc, _origBitmap);
+                Native.DeleteDC(_memDc);
+                _memDc = IntPtr.Zero;
+            }
+            _sprites?.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

@@ -32,13 +32,13 @@ Bu hedefler tutmuyorsa özellik eklemeden önce düzeltilir.
 
 ```
 Uyuyor ──(tıklama / rastgele uyanma ~10-20 dk)──► Oturuyor
-Oturuyor ──(rastgele)──► Yürüyor ──(hedefe vardı)──► Oturuyor
-Oturuyor ──(2 dk hareketsiz)──► Uyuyor   ← timer durur, CPU %0
+Oturuyor ──(2 dk etkileşim yok)──► Uyuyor   ← timer durur, CPU %0
 Herhangi ──(tıklama)──► Menü açılır (penguen "happy" animasyonu)
 İş yapıyor (arama/temizlik) ──► "walk" animasyonu (yerinde paytak paytak) ──► bitti balonu
 ```
 
-- Penguen görev çubuğunun hemen üstünde, ekranın altında yürür (`Screen.PrimaryScreen.WorkingArea`).
+- **Penguen kendi kendine yürümez** (kullanıcı kararı): nereye konduysa orada kalır.
+- Varsayılan yeri: ana ekranın sağ altı, görev çubuğunun hemen üstü (`Screen.PrimaryScreen.WorkingArea`).
 - Sürükle-bırak ile taşınabilir.
 - Uyurken uyanma için timer değil, tek seferlik uzun aralıklı zamanlayıcı kullanılır (CPU harcamaz).
 
@@ -73,7 +73,7 @@ Herhangi ──(tıklama)──► Menü açılır (penguen "happy" animasyonu)
    Her kalemin yanında boyutu gösterilir, toplam "X MB kazanacaksın".
 
    **İleride (Aşama 7 sonrası):** Pati içinden "Program kaldır" → programın kendi kaldırıcısını (`UninstallString`) çalıştırır, bitince o programın artıklarını otomatik tarar.
-3. **⚙️ Ayarlar** — Windows ile başlasın (HKCU `...\CurrentVersion\Run`), penguen boyutu (1×/2×/3×), yürüsün mü / hep otursun mu.
+3. **⚙️ Ayarlar** — Windows ile başlasın (HKCU `...\CurrentVersion\Run`), penguen boyutu (1×/2×/3×).
 4. **❌ Çıkış**
 
 Ayrıca bildirim alanında (sistem tepsisi) küçük bir ikon: Göster/Gizle, Çıkış.
@@ -135,7 +135,7 @@ pati/
 ## 8. Aşamalar (sırayla, her biri test edilip commit'lenir)
 
 - [x] **Aşama 1 — İskelet:** Boş WinForms projesi, kenarlıksız şeffaf pencere, ekranın altında duran tek bir sabit penguen resmi. RAM ölçümü. ✅ Ölçüm: ~7,7 MB RAM, boşta %0 CPU. (Sürükleme de burada eklendi.)
-- [ ] **Aşama 2 — Canlanma:** Sprite animasyonu, yürüme, oturma, uyuma, sürükleme. Uyurken timer'ın durduğunu doğrula (CPU %0).
+- [x] **Aşama 2 — Canlanma:** Sprite animasyonu, oturma, uyuma, tıklayınca zıplama, sürükleme (rastgele yürüme yok). Uyurken timer'ın durduğunu doğrula (CPU %0). ✅ Ölçüm: ~11 MB RAM, uyurken %0 CPU.
 - [ ] **Aşama 3 — Menü + tepsi ikonu:** Sol tık menüsü, sistem tepsisi ikonu, Çıkış.
 - [ ] **Aşama 4 — Dosya bul:** Windows Search ile arama penceresi.
 - [ ] **Aşama 5a — Artık tarama:** Yüklü program listesi + artık adaylarını bulma ve listeleme (henüz silme YOK). Kullanıcı listeyi kontrol eder, yanlış eşleşmeler düzeltilir.
