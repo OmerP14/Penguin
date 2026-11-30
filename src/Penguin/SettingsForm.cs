@@ -9,6 +9,7 @@ internal sealed class SettingsForm : Form
     private readonly Settings _settings;
     private readonly Action _apply;
     private readonly TableLayoutPanel _rows = new();
+    private readonly Panel _scroller = new();
 
     public SettingsForm(Settings settings, Action apply, Icon icon)
     {
@@ -25,15 +26,21 @@ internal sealed class SettingsForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
 
-        _rows.Dock = DockStyle.Fill;
+        // Satırlar kendi boyunu alır (AutoSize); kaydırmayı dıştaki panel yapar → en alttaki satıra kadar iner.
+        _rows.Dock = DockStyle.Top;
+        _rows.AutoSize = true;
+        _rows.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         _rows.ColumnCount = 2;
         _rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         _rows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _rows.Padding = new Padding(S(24), S(16), S(24), S(16));
         _rows.BackColor = Theme.Night;
-        _rows.AutoScroll = true;
-        Controls.Add(_rows);
-        Theme.DarkScrollbars(_rows);
+        _scroller.Dock = DockStyle.Fill;
+        _scroller.AutoScroll = true;
+        _scroller.BackColor = Theme.Night;
+        _scroller.Controls.Add(_rows);
+        Controls.Add(_scroller);
+        Theme.DarkScrollbars(_scroller);
 
         AddSection(L.T("Genel", "General"));
         AddChoice(L.T("Dil", "Language"),
@@ -115,18 +122,13 @@ internal sealed class SettingsForm : Form
                 "Removes the shortcut, settings, logs and \"Start with Windows\". Things you moved to the Recycle Bin stay there."),
             L.T("Kaldır", "Uninstall"), primary: false, UninstallClicked);
 
-        // Son satır kalan boşluğu doldursun (satırlar üste yaslı kalsın).
-        _rows.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        _rows.Controls.Add(new Panel { Height = 1, BackColor = Theme.Night }, 0, _rows.RowCount);
-        _rows.RowCount++;
-
         var wa = Screen.PrimaryScreen!.WorkingArea;
         ClientSize = new Size(S(640), Math.Min(S(760), wa.Height - S(80)));
     }
 
     // Dil değişince yeniden kurulurken kaydırma yeri korunur.
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public int ScrollOffset { get => -_rows.AutoScrollPosition.Y; set => _rows.AutoScrollPosition = new Point(0, value); }
+    public int ScrollOffset { get => -_scroller.AutoScrollPosition.Y; set => _scroller.AutoScrollPosition = new Point(0, value); }
 
     private int S(int logical) => LogicalToDeviceUnits(logical);
 
