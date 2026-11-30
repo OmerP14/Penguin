@@ -45,6 +45,16 @@ internal sealed class PenguinBrain : IDisposable
 
     public void Start() => WakeUp();
 
+    /// <summary>Penguen gizlenince: tüm timer'lar durur (CPU %0).</summary>
+    public void Pause()
+    {
+        _animTimer.Stop();
+        _wakeTimer.Stop();
+    }
+
+    /// <summary>Penguen tekrar görününce uyanık başlar.</summary>
+    public void Resume() => WakeUp();
+
     // ───────────── Dışarıdan gelen olaylar ─────────────
 
     public void OnClick()

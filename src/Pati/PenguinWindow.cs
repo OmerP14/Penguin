@@ -12,6 +12,12 @@ internal sealed class PenguinWindow : Form
     private IntPtr _memDc;
     private IntPtr _origBitmap;
     private Point _pos;
+    private PenguinMenu? _menu;
+    private bool _userHidden;      // kullanıcı "Gizle" dedi
+    private bool _fullscreen;      // bu ekranda tam ekran bir uygulama (oyun vb.) açık
+    private bool _appBarRegistered;
+
+    private const int WM_APPBAR_CALLBACK = Native.WM_APP + 1;
 
     public PenguinWindow()
     {
@@ -23,6 +29,7 @@ internal sealed class PenguinWindow : Form
     }
 
     public Sprites Sprites => _sprites!;
+    public bool UserHidden => _userHidden;
 
     protected override CreateParams CreateParams
     {
@@ -57,6 +64,78 @@ internal sealed class PenguinWindow : Form
 
         _brain = new PenguinBrain(this);
         _brain.Start();
+
+        _menu = new PenguinMenu(this);
+
+        // Tam ekran algılama: appbar olarak kaydol (yer ayırmadan). Windows, tam ekran bir
+        // uygulama açılıp kapandığında ABN_FULLSCREENAPP gönderir → sürekli kontrol yok, CPU %0.
+        var abd = NewAppBarData();
+        _appBarRegistered = Native.SHAppBarMessage(Native.ABM_NEW, ref abd) != IntPtr.Zero;
+    }
+
+    private Native.APPBARDATA NewAppBarData() => new()
+    {
+        cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.APPBARDATA>(),
+        hWnd = Handle,
+        uCallbackMessage = WM_APPBAR_CALLBACK,
+    };
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WM_APPBAR_CALLBACK && (int)m.WParam == Native.ABN_FULLSCREENAPP)
+        {
+            OnFullscreenChanged(m.LParam != IntPtr.Zero);
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
+    private void OnFullscreenChanged(bool opened)
+    {
+        if (opened)
+        {
+            var fg = Native.GetForegroundWindow();
+
+            // Masaüstü (Win+D) bazen "tam ekran" sayılıyor; onu yok say.
+            var cls = new System.Text.StringBuilder(64);
+            Native.GetClassName(fg, cls, cls.Capacity);
+            if (cls.ToString() is "Progman" or "WorkerW")
+                return;
+
+            // Başka bir monitördeki tam ekran uygulama penguene engel değil.
+            if (Native.MonitorFromWindow(fg, Native.MONITOR_DEFAULTTONEAREST) !=
+                Native.MonitorFromWindow(Handle, Native.MONITOR_DEFAULTTONEAREST))
+                return;
+        }
+        _fullscreen = opened;
+        UpdateVisibility();
+    }
+
+    /// <summary>Kullanıcının gizle/göster isteği (menü veya tepsi ikonundan).</summary>
+    public void SetUserHidden(bool hidden)
+    {
+        _userHidden = hidden;
+        _menu?.UpdateHiddenText(hidden);
+        UpdateVisibility();
+    }
+
+    /// <summary>Gizliyken penguen tamamen durur (timer yok → CPU %0).</summary>
+    private void UpdateVisibility()
+    {
+        bool shouldShow = !_userHidden && !_fullscreen;
+        if (shouldShow == Visible)
+            return;
+
+        if (shouldShow)
+        {
+            Show();
+            _brain?.Resume();
+        }
+        else
+        {
+            _brain?.Pause();
+            Hide();
+        }
     }
 
     /// <summary>Bir kareyi çizer. Pencerenin konumuna dokunmaz (sürüklemeyle çakışmasın).</summary>
@@ -98,23 +177,38 @@ internal sealed class PenguinWindow : Form
 
         bool moved = Math.Abs(_pos.X - before.X) > 3 || Math.Abs(_pos.Y - before.Y) > 3;
         if (moved)
+        {
             _brain.OnDragEnd();
+        }
         else
+        {
             _brain.OnClick();
+            _menu?.ShowAbove(Bounds);
+        }
     }
 
-    // GEÇİCİ (Aşama 3'te menü + tepsi ikonu gelene kadar): sağ tık → kapat.
+    // Sağ tık da aynı menüyü açar.
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
         if (e.Button == MouseButtons.Right)
-            Close();
+        {
+            _brain?.OnClick();
+            _menu?.ShowAbove(Bounds);
+        }
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            if (_appBarRegistered)
+            {
+                var abd = NewAppBarData();
+                Native.SHAppBarMessage(Native.ABM_REMOVE, ref abd);
+                _appBarRegistered = false;
+            }
+            _menu?.Dispose();
             _brain?.Dispose();
             if (_memDc != IntPtr.Zero)
             {

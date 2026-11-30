@@ -1,7 +1,7 @@
 # Pati — Masaüstü Penguen Asistanı (Windows)
 
 Görev çubuğunun üstünde yaşayan, sevimli bir penguen. Tıklayınca menü açar: dosya bulur, kaldırılmış programların geride bıraktığı çöp dosyaları temizler.
-**Ana kural: neredeyse sıfır kaynak.** Tamamen yerel çalışır, internete hiç bağlanmaz.
+**Ana kural: neredeyse sıfır kaynak.** Tamamen yerel çalışır. İnternete **sadece** kullanıcı "Güncellemeleri kontrol et" dediğinde bağlanır (Windows Update / winget üzerinden); iş bitince yine çevrimdışıdır.
 
 ---
 
@@ -40,6 +40,7 @@ Herhangi ──(tıklama)──► Menü açılır (penguen "happy" animasyonu)
 - **Penguen kendi kendine yürümez** (kullanıcı kararı): nereye konduysa orada kalır.
 - Varsayılan yeri: ana ekranın sağ altı, görev çubuğunun hemen üstü (`Screen.PrimaryScreen.WorkingArea`).
 - Sürükle-bırak ile taşınabilir.
+- **Tam ekran uygulama (oyun, video) açılınca penguen gizlenir ve tamamen durur**, tam ekrandan çıkınca geri gelir. Algılama olay tabanlıdır (appbar `ABN_FULLSCREENAPP` bildirimi), sürekli kontrol yoktur.
 - Uyurken uyanma için timer değil, tek seferlik uzun aralıklı zamanlayıcı kullanılır (CPU harcamaz).
 
 ## 4. Menü (penguene sol tık)
@@ -73,8 +74,20 @@ Herhangi ──(tıklama)──► Menü açılır (penguen "happy" animasyonu)
    Her kalemin yanında boyutu gösterilir, toplam "X MB kazanacaksın".
 
    **İleride (Aşama 7 sonrası):** Pati içinden "Program kaldır" → programın kendi kaldırıcısını (`UninstallString`) çalıştırır, bitince o programın artıklarını otomatik tarar.
-3. **⚙️ Ayarlar** — Windows ile başlasın (HKCU `...\CurrentVersion\Run`), penguen boyutu (1×/2×/3×).
-4. **❌ Çıkış**
+3. **🔋 Cihaz şarjları** — Bağlı kablosuz cihazların (Bluetooth kulaklık, mouse, klavye, kumanda…) pil yüzdesini listeler.
+   - Windows'un Ayarlar'da gösterdiği pil bilgisi cihaz özelliğinden okunur (SetupAPI / `CM_Get_DevNode_Property`, P/Invoke). İnternet yok, NuGet yok, ağır WinRT SDK yok.
+   - Sadece menü açılınca okunur; arka planda takip edilmez.
+   - Sınır: pilini Windows'a bildirmeyen cihazlar (bazı alıcılı/dongle'lı mouse'lar, üreticinin kendi programını isteyenler) görünmeyebilir → listede "pil bilgisi yok" yazar.
+4. **🔄 Güncellemeler** — Donanım ve yazılım güncel mi, detaylı bakar; istenirse indirip kurar.
+   - **Sistem bilgisi (çevrimdışı):** CPU, GPU, anakart/BIOS, RAM, diskler, ağ/Bluetooth/ses kartı; her birinin sürücü sürümü ve tarihi (registry + SetupAPI). Eski sürücüler (ör. 2+ yıllık) işaretlenir.
+   - **Kontrol (sadece butona basınca internet):**
+     - Windows Update COM API (`Microsoft.Update.Session`): Windows güncellemeleri + **sürücü** güncellemeleri (yonga seti, GPU, Bluetooth, vb.).
+     - `winget upgrade`: yüklü programların yeni sürümleri.
+   - Sonuçlar liste halinde; kullanıcı seçtiklerini **onaylayınca** indirilip kurulur (UAC izni istenir). Onaysız hiçbir şey kurulmaz.
+   - İş bitince hiçbir bağlantı, servis veya timer açık kalmaz. Otomatik/arka plan kontrolü **yok**. Tam ekran uygulama açıkken başlatılmaz.
+   - Sınır: GPU üreticisinin (NVIDIA/AMD/Intel) en yeni sürücüsü bazen Windows Update'e geç düşer; bu durumda "üreticinin sitesinde daha yenisi olabilir" notu gösterilir (Pati o siteye bağlanmaz).
+5. **⚙️ Ayarlar** — Windows ile başlasın (HKCU `...\CurrentVersion\Run`), penguen boyutu (1×/2×/3×).
+6. **❌ Çıkış**
 
 Ayrıca bildirim alanında (sistem tepsisi) küçük bir ikon: Göster/Gizle, Çıkış.
 
@@ -136,10 +149,12 @@ pati/
 
 - [x] **Aşama 1 — İskelet:** Boş WinForms projesi, kenarlıksız şeffaf pencere, ekranın altında duran tek bir sabit penguen resmi. RAM ölçümü. ✅ Ölçüm: ~7,7 MB RAM, boşta %0 CPU. (Sürükleme de burada eklendi.)
 - [x] **Aşama 2 — Canlanma:** Sprite animasyonu, oturma, uyuma, tıklayınca zıplama, sürükleme (rastgele yürüme yok). Uyurken timer'ın durduğunu doğrula (CPU %0). ✅ Ölçüm: ~11 MB RAM, uyurken %0 CPU.
-- [ ] **Aşama 3 — Menü + tepsi ikonu:** Sol tık menüsü, sistem tepsisi ikonu, Çıkış.
+- [x] **Aşama 3 — Menü + tepsi ikonu:** Sol tık menüsü, sistem tepsisi ikonu, Çıkış. Tam ekran uygulamada penguenin gizlenip durması. ✅ Ölçüm: ~7 MB RAM.
 - [ ] **Aşama 4 — Dosya bul:** Windows Search ile arama penceresi.
 - [ ] **Aşama 5a — Artık tarama:** Yüklü program listesi + artık adaylarını bulma ve listeleme (henüz silme YOK). Kullanıcı listeyi kontrol eder, yanlış eşleşmeler düzeltilir.
 - [ ] **Aşama 5b — Onaylı temizlik:** Çöp Kutusu'na gönderme, temp, log. Güvenlik kuralları test edilir (sahte bir Unity projesi klasörüyle korumanın çalıştığı denenir).
+- [ ] **Aşama 5c — Cihaz şarjları:** Kablosuz cihazların pil yüzdesi listesi (Bluetooth, SetupAPI).
+- [ ] **Aşama 5d — Güncellemeler:** Önce çevrimdışı sistem/sürücü raporu; sonra butonla Windows Update (sürücüler dahil) + winget kontrolü; onaylananları indir/kur.
 - [ ] **Aşama 6 — Ayarlar:** Windows ile başlat, boyut, settings.json.
 - [ ] **Aşama 7 — Cila:** Gerçek pixel-art penguen, konuşma balonları ("Buldum! 🐾", "120 MB temizledim!"), Release build, README'ye ekran görüntüsü.
 
