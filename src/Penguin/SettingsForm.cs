@@ -104,6 +104,11 @@ internal sealed class SettingsForm : Form
             () => _settings.CopyScreenshots, v => _settings.CopyScreenshots = v);
 
         AddSection(L.T("Kurulum", "Installation"));
+        AddToggle(
+            L.T("Yeni sürümleri kendiliğinden denetle", "Check for new versions automatically"),
+            L.T("Açılışta, günde en fazla bir kez GitHub'da Penguin'in yeni sürümüne bakar; varsa kurmadan önce sorar.",
+                "On startup, at most once a day, checks GitHub for a new Penguin; asks before installing."),
+            () => _settings.AutoUpdate, v => _settings.AutoUpdate = v);
         if (!Installer.IsInstalled)
             AddButton(
                 L.T("Bilgisayara kur", "Install on this computer"),

@@ -45,6 +45,10 @@ internal sealed class Settings
     /// <summary>Yeni ekran görüntülerini otomatik panoya al.</summary>
     public bool CopyScreenshots { get; set; }
 
+    /// <summary>Açılışta (günde en fazla 1 kez) Penguin'in yeni sürümüne bak; varsa sor.</summary>
+    public bool AutoUpdate { get; set; } = true;
+    public DateTime? LastUpdateCheck { get; set; }
+
     public static string Folder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Penguin");
 

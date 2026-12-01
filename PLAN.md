@@ -1,7 +1,7 @@
 # Penguin — Masaüstü Penguen Asistanı (Windows) — eski adı: Pati
 
 Görev çubuğunun üstünde yaşayan, sevimli bir penguen. Tıklayınca menü açar: dosya bulur, kaldırılmış programların geride bıraktığı çöp dosyaları temizler.
-**Ana kural: neredeyse sıfır kaynak.** Tamamen yerel çalışır. İnternete **sadece** kullanıcı "Güncellemeleri kontrol et" dediğinde bağlanır (Windows Update / winget üzerinden); iş bitince yine çevrimdışıdır.
+**Ana kural: neredeyse sıfır kaynak.** Tamamen yerel çalışır. İnternete **sadece** iki durumda bağlanır: kullanıcı "Güncellemeleri kontrol et" dediğinde (Windows Update / winget) ve açılışta günde en fazla 1 kez Penguin'in kendi yeni sürümüne bakarken (GitHub, tek istek, Ayarlar'dan kapatılabilir, kurmadan önce sorar); iş bitince yine çevrimdışıdır.
 
 ---
 
@@ -85,7 +85,8 @@ Herhangi ──(tıklama)──► Menü açılır (penguen "happy" animasyonu)
      - Windows Update COM API (`Microsoft.Update.Session`): Windows güncellemeleri + **sürücü** güncellemeleri (yonga seti, GPU, Bluetooth, vb.).
      - `winget upgrade`: yüklü programların yeni sürümleri.
    - Sonuçlar liste halinde; kullanıcı seçtiklerini **onaylayınca** indirilip kurulur (UAC izni istenir). Onaysız hiçbir şey kurulmaz.
-   - İş bitince hiçbir bağlantı, servis veya timer açık kalmaz. Otomatik/arka plan kontrolü **yok**. Tam ekran uygulama açıkken başlatılmaz.
+   - İş bitince hiçbir bağlantı, servis veya timer açık kalmaz. Windows/program güncellemeleri için otomatik/arka plan kontrolü **yok**.
+   - **Penguin'in kendi güncellemesi (tek istisna):** açılıştan 15 sn sonra, günde en fazla 1 kez GitHub'daki son Release'e bakılır (tek seferlik timer, sonra atılır). Yeni sürüm varsa kullanıcıya sorulur; onaylanırsa `Penguin.exe` sadece HTTPS ile GitHub'dan indirilir, doğrulanır (MZ başlığı, ürün adı "Penguin", sürüm = etiket, boyut = GitHub'ın bildirdiği) ve kendini kurar. Tam ekran/gizliyken sorulmaz. Ayarlar › Kurulum'dan kapatılabilir. Tam ekran uygulama açıkken başlatılmaz.
    - Sınır: GPU üreticisinin (NVIDIA/AMD/Intel) en yeni sürücüsü bazen Windows Update'e geç düşer; bu durumda "üreticinin sitesinde daha yenisi olabilir" notu gösterilir (Pati o siteye bağlanmaz).
 5. **⚙️ Ayarlar** — Windows ile başlasın (HKCU `...\CurrentVersion\Run`), penguen boyutu (1×/2×/3×).
 6. **❌ Çıkış**
@@ -171,6 +172,7 @@ pati/
 - [x] **Aşama 10 — Eğlence animasyonları + ad:** Oturan penguen 1 dk dokunulmazsa bir kez rastgele bir animasyon oynar (art arda aynısı gelmez): kulaklıkla müzik (notalar uçar), kitap okuma (sayfa çevirir), dizüstünde kod yazma ("</>" belirir) — hepsi penguenin kendi karesinin içinde, pencere hiç kıpırdamaz; sonradan kaçma yerine **öpücük** (kalp uçurur) ve **arkadaş** (küçük mor penguen gelir, kalp atarlar) eklendi; tıklayınca / sürükleyince hemen biter. Ek timer yok: uyanıkken çalışan 8 FPS timer kullanılır, 2. dakikada yine uyur (CPU %0). Yeni kareler `tools/SpriteGen` (C#) ile mevcut karelerin üstüne çizilir. Arayüzde karakterin adı her yerde "Penguin".
 - [x] **Aşama 11 — Daha çok eğlence + yayın:** 6 yeni animasyon: paytak paytak sağa sola gezinti (penguen 40×40 karesinin içinde en fazla 5 px kayar), dans, hapşırma, balık yeme, sakız balonu, kartopu jonglörlüğü (toplam 11). Animasyonlar tek bir tabloda (sprite satırı, kare sırası, kare süresi); sprite sheet satır başına 8 kare. Bellek: uyanıkken ~1,5 MB (açılış sonrası bırakma ile). README'ye animasyon vitrini (`docs/images/animations.png`, SpriteGen üretir). GitHub: açıklama, konular, v1.2.0 Release (`Penguin.exe`).
 - [x] **Aşama 12 — Güvenlik denetimi + yeni README:** Yönetici yardımcılarına junction/symlink saldırılarına karşı `SafeFile` katmanı: dosyalar bağlantı takip edilmeden açılır, gerçek yol tanıtıcıdan doğrulanır, silme/yazma aynı tanıtıcıyla (TOCTOU yok); yolun hiçbir üst klasörü bağlantı olamaz; log/sonuç/yedek yazmaları hard link ve junction tuzaklarına kapalı; `reg.exe` yerine kendi `.reg` yedekleyici; explorer/notepad/cmd/timeout/winget tam yolla; kaldırırken sadece gerçek Penguin süreçleri kapatılır. 27 saldırı testi geçti (`SECURITY.md`). README İngilizce (`README.md`) + Türkçe (`README.tr.md`), en üstte dil seçimi ve indirme bağlantısı, nefes alan penguen GIF'i, animasyon GIF'i ve yeni ekran görüntüleri (`docs/images/en`, `docs/images/tr`).
+- [x] **Aşama 13 — Kendini güncelleme + v1.3.0:** `SelfUpdate`: açılışta günde en fazla 1 kez GitHub'daki son sürüme bakar, varsa "Güncelle" diye sorar, indirip doğrular, kendini kurar ve yeniden açılır; Ayarlar › Kurulum'da açma/kapama. Kurulum, güncellemede kilitli eski exe için birkaç saniye tekrar dener. v1.3.0 Release.
 
 ## 9. İleride (şimdilik YAPMA)
 

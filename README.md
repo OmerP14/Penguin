@@ -19,7 +19,7 @@
 ---
 
 - **Almost zero resources:** ~1-3 MB of memory while asleep, 0% CPU when idle, a single ~620 KB exe
-- **Fully local:** goes online only when you press "Check for updates"
+- **Fully local:** goes online only when you press "Check for updates", plus one quick check a day for a new Penguin
 - **Safe:** never deletes anything without your approval; never touches system folders or your projects
 - **English / Türkçe**
 
@@ -27,7 +27,7 @@
 
 1. Download **[Penguin.exe](https://github.com/OmerP14/pati/releases/latest)** from the latest release.
 2. Double-click it. It installs itself: copies itself to `%LOCALAPPDATA%\Programs\Penguin`, adds a Start menu shortcut and appears in Windows' **Installed apps** (no admin needed).
-3. A newer exe installs over the old one.
+3. **Updates itself:** at most once a day on startup it checks GitHub for a new version and asks before installing (can be turned off in Settings › Installation). A newer exe opened by hand also installs over the old one.
 
 **Requires:** Windows 10 / 11 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 **Uninstall:** Settings › Installation › Uninstall, or Windows Settings › Apps › Penguin › Uninstall.
@@ -86,7 +86,7 @@ Cleanup and uninstall follow the rules in [PLAN.md](PLAN.md) section 5, and the 
 - Windows, Microsoft and driver folders, your personal folders (Desktop, Documents…) and folders containing projects (`.git`, `.sln`, `package.json`, Unity projects…) are never candidates.
 - Program leftovers go to the Recycle Bin (undoable); every action is logged to `%APPDATA%\Penguin\log.txt`.
 - Admin-only items are unchecked by default; Penguin never runs as admin all the time.
-- No telemetry, no background network connections, no auto-updates.
+- No telemetry, no background network connections. The self-update check is a single HTTPS request to GitHub, asks before installing, and verifies the download (it must be Penguin, with the right version and size).
 - No BIOS updates (if it goes wrong the motherboard may not boot; use the vendor's tool).
 
 ## Build from source

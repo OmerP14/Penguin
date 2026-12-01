@@ -172,12 +172,47 @@ internal sealed class PenguinWindow : Form
         var startupTrim = new System.Windows.Forms.Timer { Interval = 8000 };
         startupTrim.Tick += (_, _) => { startupTrim.Stop(); startupTrim.Dispose(); ReleaseMemory(); };
         startupTrim.Start();
+        Features.SelfUpdate.CleanupOldDownloads();
+        if (_settings.AutoUpdate && (_settings.LastUpdateCheck is not { } last || (DateTime.Now - last).TotalHours >= 24))
+        {
+            // Tek seferlik: açılıştan 15 sn sonra bir kez bakar, sonra timer atılır.
+            var updateCheck = new System.Windows.Forms.Timer { Interval = 15_000 };
+            updateCheck.Tick += async (_, _) => { updateCheck.Stop(); updateCheck.Dispose(); await CheckSelfUpdateAsync(); };
+            updateCheck.Start();
+        }
         if (!_settings.Welcomed)
         {
             _settings.Welcomed = true;
             _settings.Save();
             BeginInvoke(() => Say(L.T("Merhaba, ben Penguin! Bir şey lazım olursa bana tıkla.", "Hi, I'm Penguin! Click me whenever you need something.")));
         }
+    }
+
+    /// <summary>GitHub'da Penguin'in yeni sürümü var mı? Varsa sorar, onaylanırsa indirip kurar ve kapanır.</summary>
+    private async Task CheckSelfUpdateAsync()
+    {
+        if (_fullscreen || _userHidden) return; // oyundayken / gizliyken sorma; bir sonraki açılışta yine bakar
+        var release = await Features.SelfUpdate.CheckAsync();
+        _settings.LastUpdateCheck = DateTime.Now;
+        _settings.Save();
+        ReleaseMemory();
+        if (release is null || IsDisposed) return;
+
+        using (var dlg = new ConfirmDialog(
+                   L.T($"Penguin'in yeni sürümü var ({release.Tag})", $"A new Penguin is available ({release.Tag})"),
+                   L.T($"Şu an {Features.SelfUpdate.Current} kullanıyorsun. İndirip kurayım mı? Birkaç saniye kapanıp yeniden açılırım; ayarların kalır.",
+                       $"You're on {Features.SelfUpdate.Current}. Download and install it? I'll close and reopen in a few seconds; your settings stay."),
+                   L.T("Güncelle", "Update"), _menu?.Icon))
+        {
+            dlg.StartPosition = FormStartPosition.CenterScreen;
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+        }
+
+        Say(L.T("Yeni sürümü indiriyorum…", "Downloading the new version…"));
+        var (ok, error) = await Features.SelfUpdate.DownloadAndStartAsync(release);
+        if (ok) { Application.Exit(); return; }
+        Features.Cleaner.Log($"Penguin     güncelleme başarısız: {error}");
+        Say(L.T($"Güncelleyemedim: {error}", $"Couldn't update: {error}"));
     }
 
     private void ApplySettings()

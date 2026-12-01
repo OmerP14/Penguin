@@ -18,7 +18,8 @@ Penguin deletes files, uninstalls programs and installs updates, so it is built 
 | Registry | The only key Penguin deletes is a single program's own uninstall entry, and only after a full `.reg` backup in `%APPDATA%\Penguin\yedek` (written by Penguin itself, no `reg.exe`). Key names containing `\`, `/` or `..` are refused. |
 | Starting programs | `explorer`, `notepad`, `cmd`, `timeout` and `winget` are started by their full system path, never looked up in the app or current folder. Update IDs passed to winget are validated. |
 | Delete rules | Windows, Microsoft and driver folders, personal folders and anything containing a project are never candidates; program leftovers go to the Recycle Bin. See [PLAN.md](PLAN.md) section 5. |
-| Network | No telemetry, no background connections. The network is used only when you press "Check for updates". |
+| Network | No telemetry, no background connections. The network is used only when you press "Check for updates", and for one self-update check a day on startup (can be turned off). |
+| Self-update | One HTTPS request to the GitHub Releases API; asks before installing. The exe is downloaded only over HTTPS from GitHub hosts (redirects elsewhere are refused) and must match the size GitHub reports, start with an `MZ` header, have product name "Penguin" and the exact version of the release tag. |
 | Uninstalling Penguin | Closes only processes that really are Penguin (checked by path), and removes only its own exact install folder. |
 
 ### Tests
@@ -38,7 +39,7 @@ Every protection above was tested by actually attacking it (27 tests, all passin
 ### Known limits
 
 - Penguin is installed per user (`%LOCALAPPDATA%\Programs\Penguin`, no admin needed). Like every per-user app, software that already runs as you could replace the exe; Windows shows the program in the UAC prompt, so only approve UAC when you started the action yourself.
-- The exe is not code-signed, so Windows SmartScreen may warn on first run.
+- The exe is not code-signed, so Windows SmartScreen may warn on first run. Self-update therefore trusts the GitHub account that publishes the releases.
 
 ### Reporting a vulnerability
 
@@ -62,7 +63,8 @@ Penguin dosya siler, program kaldırır ve güncelleme kurar. Bu yüzden şu var
 | Kayıt defteri | Penguin'in sildiği tek anahtar bir programın kendi kaldırma kaydıdır; o da `%APPDATA%\Penguin\yedek` klasörüne tam `.reg` yedeği alındıktan sonra (yedeği Penguin kendisi yazar, `reg.exe` yok). İçinde `\`, `/` ya da `..` geçen anahtar adları reddedilir. |
 | Program başlatma | `explorer`, `notepad`, `cmd`, `timeout` ve `winget` tam sistem yoluyla başlatılır; uygulama ya da çalışma klasöründe aranmaz. winget'e giden güncelleme kimlikleri doğrulanır. |
 | Silme kuralları | Windows, Microsoft ve sürücü klasörleri, kişisel klasörler ve içinde proje olan hiçbir şey aday olamaz; program artıkları Çöp Kutusu'na gider. Bkz. [PLAN.md](PLAN.md) bölüm 5. |
-| Ağ | Telemetri yok, arka planda bağlantı yok. İnternet sadece "Güncellemeleri kontrol et"e bastığında kullanılır. |
+| Ağ | Telemetri yok, arka planda bağlantı yok. İnternet sadece "Güncellemeleri kontrol et"e bastığında ve açılışta günde bir kez kendini güncelleme kontrolünde kullanılır (kapatılabilir). |
+| Kendini güncelleme | GitHub Releases API'ye tek HTTPS isteği; kurmadan önce sorar. Exe sadece HTTPS ile GitHub sunucularından indirilir (başka yere yönlendirme reddedilir); boyutu GitHub'ın bildirdiğiyle tutmalı, `MZ` başlığıyla başlamalı, ürün adı "Penguin" ve sürümü Release etiketiyle birebir aynı olmalı. |
 | Penguin'i kaldırma | Sadece gerçekten Penguin olan süreçleri kapatır (yoluna bakarak) ve sadece kendi kurulum klasörünü siler. |
 
 ### Testler
@@ -82,7 +84,7 @@ Yukarıdaki her koruma gerçekten saldırılarak denendi (27 test, hepsi geçti)
 ### Bilinen sınırlar
 
 - Penguin kullanıcıya özel kurulur (`%LOCALAPPDATA%\Programs\Penguin`, yönetici izni gerekmez). Kullanıcıya özel kurulan her uygulamada olduğu gibi, zaten senin adına çalışan bir yazılım exe'yi değiştirebilir. Windows, UAC penceresinde programı gösterir; UAC'yi sadece işlemi sen başlattıysan onayla.
-- Exe kod imzalı değil, bu yüzden Windows SmartScreen ilk açılışta uyarabilir.
+- Exe kod imzalı değil, bu yüzden Windows SmartScreen ilk açılışta uyarabilir. Bu yüzden kendini güncelleme, Release'leri yayınlayan GitHub hesabına güvenir.
 
 ### Açık bildirme
 

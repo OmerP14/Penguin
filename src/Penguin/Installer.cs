@@ -48,7 +48,15 @@ internal static class Installer
             string src = Environment.ProcessPath ?? throw new InvalidOperationException("exe yolu bulunamadı");
             Directory.CreateDirectory(InstallDir);
             if (!RunningFromInstallDir)
-                File.Copy(src, InstalledExe, overwrite: true);
+            {
+                // Güncellemede eski kopya yeni kapanıyor olabilir: exe birkaç saniye kilitli kalabilir.
+                for (int i = 0; ; i++)
+                {
+                    try { File.Copy(src, InstalledExe, overwrite: true); break; }
+                    catch (IOException) when (i < 20) { Thread.Sleep(500); }
+                    catch (UnauthorizedAccessException) when (i < 20) { Thread.Sleep(500); }
+                }
+            }
 
             CreateShortcut(StartMenuShortcut, InstalledExe);
 

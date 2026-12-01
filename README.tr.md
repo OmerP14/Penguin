@@ -19,7 +19,7 @@
 ---
 
 - **Neredeyse sıfır kaynak:** uyurken ~1-3 MB bellek, boştayken %0 CPU, tek dosya ~620 KB
-- **Tamamen yerel:** İnternete sadece sen "Güncellemeleri kontrol et" dediğinde bağlanır
+- **Tamamen yerel:** İnternete sadece sen "Güncellemeleri kontrol et" dediğinde ve günde bir kez Penguin'in yeni sürümüne bakmak için bağlanır
 - **Güvenli:** Senin onayın olmadan hiçbir şeyi silmez; sistem dosyalarına ve projelerine dokunmaz
 - **Türkçe / English**
 
@@ -27,7 +27,7 @@
 
 1. Son sürümden **[Penguin.exe](https://github.com/OmerP14/pati/releases/latest)** dosyasını indir.
 2. Çift tıkla, kendini kurar: `%LOCALAPPDATA%\Programs\Penguin` klasörüne kopyalanır, Başlat menüsüne eklenir ve Windows'un **Yüklü uygulamalar** listesinde görünür (yönetici izni gerekmez).
-3. Yeni bir sürümü açınca eskisinin üstüne kurulur.
+3. **Kendini günceller:** açılışta, günde en fazla bir kez GitHub'da yeni sürüm var mı bakar; varsa kurmadan önce sorar (Ayarlar › Kurulum'dan kapatılabilir). Yeni bir exe'yi elle açarsan da eskisinin üstüne kurulur.
 
 **Gereksinim:** Windows 10 / 11 ve [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 **Kaldırmak için:** Ayarlar › Kurulum › Kaldır ya da Windows Ayarlar › Uygulamalar › Penguin › Kaldır.
@@ -86,7 +86,7 @@ Temizlik ve kaldırma, [PLAN.md](PLAN.md) bölüm 5'teki kurallarla çalışır;
 - Windows, Microsoft, sürücü klasörleri, kişisel klasörlerin (Masaüstü, Belgeler…) ve içinde proje olan klasörler (`.git`, `.sln`, `package.json`, Unity projesi…) asla aday olmaz.
 - Program artıkları Çöp Kutusu'na gider (geri alınabilir); her işlem `%APPDATA%\Penguin\log.txt` dosyasına yazılır.
 - Yönetici izni gerekenler varsayılan olarak işaretsizdir; Penguin sürekli yönetici olarak çalışmaz.
-- Telemetri yok, arka planda ağ bağlantısı yok, kendiliğinden güncelleme yok.
+- Telemetri yok, arka planda ağ bağlantısı yok. Kendini güncelleme kontrolü GitHub'a tek bir HTTPS isteğidir; kurmadan önce sorar ve indirileni doğrular (Penguin olmalı, sürümü ve boyutu tutmalı).
 - BIOS güncellemez (yanlış giderse anakart açılmayabilir; bu iş üreticinin aracıyla yapılmalı).
 
 ## Kaynaktan derle
