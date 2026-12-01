@@ -123,6 +123,9 @@ internal static class SafetyGuard
         }
         catch { return false; }
 
+        // Üst klasörlerden biri bile bağlantıysa yol, göründüğü yerde değildir: dokunma.
+        if (SafeFile.HasLinkInPath(p)) return false;
+
         return true;
     }
 

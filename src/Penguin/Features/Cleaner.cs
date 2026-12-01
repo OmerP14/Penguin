@@ -128,6 +128,11 @@ internal static class Cleaner
     /// <summary>Çöp konumunun İÇİNİ temizler (klasörün kendisi kalır). Kilitli dosyalar atlanır.</summary>
     private static One CleanContents(Leftover junk)
     {
+        // Çöp konumunun kendisi ya da üstü bir bağlantıysa (junction/symlink) hedefi başka bir yer olabilir: dokunma.
+        if (SafeFile.HasLinkInPath(junk.Path)) return Skip(junk.Path, "konum bir bağlantı (junction/symlink)");
+        string? finalRoot = SafeFile.FinalDirectoryPath(junk.Path);
+        if (finalRoot is null) return Skip(junk.Path, "konum açılamadı");
+
         DateTime cutoff = DateTime.Now - junk.MinAge;
         var opts = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = !junk.TopLevelOnly, AttributesToSkip = FileAttributes.ReparsePoint };
         long freed = 0;
@@ -139,15 +144,9 @@ internal static class Cleaner
         {
             if (!junk.IncludesFile(f, cutoff)) continue;
             if (junk.ToRecycleBin) { toRecycle.Add(f.FullName); recycleSize += f.Length; continue; }
-            try
-            {
-                long len = f.Length;
-                if ((f.Attributes & FileAttributes.ReadOnly) != 0) f.Attributes &= ~FileAttributes.ReadOnly;
-                f.Delete();
-                freed += len;
-                deleted++;
-            }
-            catch { locked++; } // kullanımda / izin yok: atla
+            // Tanıtıcı üzerinden: dosya gerçekten bu konumun altında değilse silinmez.
+            if (SafeFile.DeleteFileUnder(f.FullName, finalRoot, out long len)) { freed += len; deleted++; }
+            else locked++; // kullanımda / izin yok / yönlendirilmiş: atla
         }
 
         if (toRecycle.Count > 0 && ShellDelete(toRecycle, recycle: true))
@@ -179,16 +178,13 @@ internal static class Cleaner
 
     private static One DeleteSingleFile(string path)
     {
-        var fi = new FileInfo(path);
-        if (!fi.Exists) return Skip(path, "dosya artık yok");
-        long len = fi.Length;
-        try
-        {
-            fi.Delete();
-            Log($"Kalıcı      {Format(len),10}  {path}");
-            return new One(true, len);
-        }
-        catch (Exception ex) { return Skip(path, ex.Message); }
+        if (!File.Exists(path)) return Skip(path, "dosya artık yok");
+        string dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        if (SafeFile.HasLinkInPath(path)) return Skip(path, "bir bağlantı (junction/symlink)");
+        if (SafeFile.FinalDirectoryPath(dir) is not { } finalDir || !SafeFile.DeleteFileUnder(path, finalDir, out long len))
+            return Skip(path, "silinemedi (kullanımda ya da izin yok)");
+        Log($"Kalıcı      {Format(len),10}  {path}");
+        return new One(true, len);
     }
 
     private static One Recycle(string path, long size)
@@ -265,7 +261,7 @@ internal static class Cleaner
             // İş dosyası sadece bu kullanıcının Temp\Penguin klasöründen kabul edilir.
             string dir = SafetyGuard.Normalize(Path.Combine(Path.GetTempPath(), "Penguin"));
             string job = SafetyGuard.Normalize(jobFile);
-            if (!LeftoverScanner.IsUnder(job, dir) || !job.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            if (!LeftoverScanner.IsUnder(job, dir) || !job.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || SafeFile.HasLinkInPath(job))
                 return 2;
 
             var paths = JsonSerializer.Deserialize(File.ReadAllText(job), CleanJson.Default.StringArray) ?? Array.Empty<string>();
@@ -278,8 +274,8 @@ internal static class Cleaner
                 freed += r.Freed;
                 if (r.Ok) done++; else skipped++;
             }
-            File.WriteAllText(job + ".sonuc", JsonSerializer.Serialize(new CleanResult(freed, done, skipped, 0), CleanJson.Default.CleanResult));
-            return 0;
+            // Yönetici olarak kullanıcının klasörüne yazılıyor: bağlantı tuzaklarına karşı sadece SafeFile ile.
+            return SafeFile.WriteNew(job + ".sonuc", JsonSerializer.Serialize(new CleanResult(freed, done, skipped, 0), CleanJson.Default.CleanResult)) ? 0 : 1;
         }
         catch { return 1; }
     }
@@ -292,8 +288,13 @@ internal static class Cleaner
         {
             lock (LogLock)
             {
-                Directory.CreateDirectory(Settings.Folder);
-                File.AppendAllText(LogPath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {line}{Environment.NewLine}", Encoding.UTF8);
+                // Yönetici yardımcısı klasör oluşturmaz; dosyaya da sadece bağlantı/hard link değilse yazar.
+                if (!Directory.Exists(Settings.Folder))
+                {
+                    if (SafeFile.Elevated) return;
+                    Directory.CreateDirectory(Settings.Folder);
+                }
+                SafeFile.Append(LogPath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {line}{Environment.NewLine}");
             }
         }
         catch { /* log yazılamadı: temizliği durdurma */ }

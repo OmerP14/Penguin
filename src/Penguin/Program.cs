@@ -6,6 +6,8 @@ internal static class Program
     private static int Main(string[] args)
     {
         // Yönetici izniyle (UAC) açılan kısa ömürlü yardımcılar: arayüz yok, işini yapıp çıkar.
+        // Kullanıcının yazabildiği yerlere sadece SafeFile ile yazarlar (bağlantı tuzaklarına karşı).
+        SafeFile.Elevated = args.Length == 2 && args[0] is "--temizle-yonetici" or "--guncelle-yonetici" or "--kaldir-yonetici";
         if (args.Length == 2 && args[0] == "--temizle-yonetici")
             return Features.Cleaner.ElevatedMain(args[1]);
         if (args.Length == 2 && args[0] == "--guncelle-yonetici")

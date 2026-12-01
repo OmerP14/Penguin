@@ -1,98 +1,104 @@
-# 🐧 Penguin
+<p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a></p>
 
-Windows masaüstünde, görev çubuğunun üstünde yaşayan küçük bir penguen. Ona tıkla: dosyanı bulsun, kaldırdığın programların geride bıraktığı çöpleri temizlesin, kablosuz cihazlarının şarjını söylesin, güncellemelerini kursun.
+<p align="center">
+  <img src="docs/images/penguin.gif" width="160" alt="Penguin breathing">
+</p>
 
-![Penguen ve konuşma balonları](docs/images/penguin.png)
+<h1 align="center">Penguin</h1>
 
-- **Neredeyse sıfır kaynak:** uyurken ~1-3 MB bellek, boştayken %0 CPU, tek dosya ~620 KB
-- **Tamamen yerel:** İnternete sadece sen "Güncellemeleri kontrol et" dediğinde bağlanır
-- **Güvenli:** Senin onayın olmadan hiçbir şeyi silmez; sistem dosyalarına ve projelerine dokunmaz
-- **Türkçe / English**
+<p align="center">
+  A tiny pixel-art penguin that lives above your Windows taskbar.<br>
+  Click it to find files, clean up junk, uninstall programs, check device batteries and install updates.
+</p>
 
-## Neler yapar
+<p align="center">
+  <a href="https://github.com/OmerP14/pati/releases/latest"><b>⬇️ Download Penguin.exe</b></a>
+  &nbsp;·&nbsp; Windows 10 / 11 &nbsp;·&nbsp; ~620 KB
+</p>
+
+---
+
+- **Almost zero resources:** ~1-3 MB of memory while asleep, 0% CPU when idle, a single ~620 KB exe
+- **Fully local:** goes online only when you press "Check for updates"
+- **Safe:** never deletes anything without your approval; never touches system folders or your projects
+- **English / Türkçe**
+
+## Download & install
+
+1. Download **[Penguin.exe](https://github.com/OmerP14/pati/releases/latest)** from the latest release.
+2. Double-click it. It installs itself: copies itself to `%LOCALAPPDATA%\Programs\Penguin`, adds a Start menu shortcut and appears in Windows' **Installed apps** (no admin needed).
+3. A newer exe installs over the old one.
+
+**Requires:** Windows 10 / 11 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+**Uninstall:** Settings › Installation › Uninstall, or Windows Settings › Apps › Penguin › Uninstall.
+
+## What it does
 
 | | |
 |---|---|
-| 🔍 **Dosya bul** | Windows arama dizini + Masaüstü / Belgeler / İndirilenler. Yazmayı bırakınca arar. |
-| 🧹 **Temizlik** | Kaldırılmış programların artıkları, geçici dosyalar, hata raporları, eski oyun önbellekleri. Her klasörün ne olduğunu söyler; emin olduklarını işaretler, gerisini sana bırakır. Program artıkları Çöp Kutusu'na gider. |
-| 🗑️ **Program kaldır** | Yüklü programlar boyut ve son çalışma tarihiyle. Programın kendi kaldırıcısını açar, bitince artıklarını gösterir. Kaldırıcısı olmayanları güvenli kurallarla kendisi kaldırır. |
-| 🔋 **Cihaz şarjları** | Razer (kablosuz alıcı) ve Bluetooth cihazların pili; ne zaman dolacağı / ne kadar yeteceği tahmini. |
-| 🔄 **Güncellemeler** | Windows Update (sürücüler dahil) + programlar (winget). Bilgisayarının donanım ve sürücü bilgileri. Asla kendiliğinden yeniden başlatmaz. |
-| 📋 **Hızlı kopyalama** | Seçtiğin metni ve aldığın ekran görüntülerini kendiliğinden panoya alır (isteğe bağlı). |
+| 🔍 **Find files** | Windows search index + Desktop / Documents / Downloads. Searches when you stop typing. |
+| 🧹 **Cleanup** | Leftovers of uninstalled programs, temporary files, crash reports, old game caches. Explains every folder; selects only what it is sure about. Program leftovers go to the Recycle Bin. |
+| 🗑️ **Uninstall programs** | Installed programs with size and last-used date. Runs the program's own uninstaller, then shows what it left behind. |
+| 🔋 **Device batteries** | Razer (wireless receiver) and Bluetooth devices, with "full in / lasts about" estimates. |
+| 🔄 **Updates** | Windows Update (drivers included) + programs (winget). Your computer's hardware and driver info. Never restarts on its own. |
+| 📋 **Quick copy** | Puts selected text and new screenshots on the clipboard (optional). |
 
 <p>
-  <img src="docs/images/cleanup.png" width="49%" alt="Temizlik">
-  <img src="docs/images/updates.png" width="49%" alt="Güncellemeler">
+  <img src="docs/images/en/cleaner.png" width="49%" alt="Cleanup">
+  <img src="docs/images/en/uninstall.png" width="49%" alt="Uninstall programs">
 </p>
 <p>
-  <img src="docs/images/devices.png" width="49%" alt="Cihaz şarjları">
-  <img src="docs/images/settings.png" width="49%" alt="Ayarlar">
+  <img src="docs/images/en/updates.png" width="49%" alt="Updates">
+  <img src="docs/images/en/search.png" width="49%" alt="Find files">
+</p>
+<p>
+  <img src="docs/images/en/devices.png" width="49%" alt="Device batteries">
+  <img src="docs/images/en/settings.png" width="49%" alt="Settings">
 </p>
 
-## Penguen
+## The penguin
 
-- Tıklayınca zıplar ve menüyü açar; sürükleyip istediğin yere koyabilirsin, yerini hatırlar.
-- 1 dakika dokunulmazsa kendi yerinde kendini eğlendirir (aşağıya bak); 2. dakikada uyur.
-- Uyurken hiçbir şey çalışmaz (CPU %0, ~1-3 MB bellek).
-- Oyun ya da tam ekran video açınca kaybolur, çıkınca geri gelir.
-- Bir iş bitince küçük bir balonla haber verir ("1,2 GB temizledim!").
-- Saatin yanındaki tepsi ikonundan gizleyip gösterebilir, kaybolursa "Penguin'i yerine getir" diyebilirsin.
+- Click it: it hops and opens the menu. Drag it anywhere; it remembers its place.
+- Left alone for a minute it entertains itself in place; after 2 minutes it falls asleep.
+- While asleep nothing runs (0% CPU, ~1-3 MB of memory).
+- Disappears during games and full-screen video, comes back afterwards.
+- Tells you when a job is done with a small bubble ("Cleaned 1.2 GB!").
+- Hide/show it from the tray icon next to the clock, or bring it back with "Bring Penguin back".
 
-### Boş kalınca neler yapar?
+### What does it do when bored?
 
-![Eğlence animasyonları](docs/images/animations.png)
-
-1 dakika dokunmazsan aşağıdakilerden birini rastgele yapar (aynısı art arda gelmez). Hepsi kendi yerinde olur, penguen yerinden kıpırdamaz; tıklarsan hemen biter.
+<p align="center"><img src="docs/images/animations.gif" alt="Idle animations"></p>
 
 | | | |
 |---|---|---|
-| 🎧 Kulaklıkla müzik dinler | 📖 Kitap okur, sayfa çevirir | 💻 Kod yazar (`</>`) |
-| 💋 Öpücük atar | 💜 Mor arkadaşı ziyarete gelir | 🐾 Paytak paytak sağa sola yürür |
-| 🕺 Dans eder | 🤧 Hapşırır | 🐟 Balık yer |
-| 🫧 Sakız balonu şişirir… patlar | ⛄ Kartopu jonglörlüğü yapar | 😴 2. dakikada uyur |
+| 🎧 Listens to music | 📖 Reads a book | 💻 Writes code (`</>`) |
+| 💋 Blows a kiss | 💜 A purple friend visits | 🐾 Waddles left and right |
+| 🕺 Dances | 🤧 Sneezes | 🐟 Eats a fish |
+| 🫧 Blows a gum bubble… pop | ⛄ Juggles snowballs | 😴 Falls asleep after 2 minutes |
 
-## Güvenlik
+All of them happen in place and stop the moment you click.
 
-Temizlik ve kaldırma, [PLAN.md](PLAN.md) bölüm 5'teki kurallarla çalışır. Kısaca:
+## Security
 
-- Hiçbir şey onaysız silinmez; silmeden önce her öğe yeniden doğrulanır.
-- Windows, Microsoft, sürücü klasörleri, kişisel klasörlerin (Masaüstü, Belgeler…) ve içinde proje olan klasörler (`.git`, `.sln`, `package.json`, Unity projesi…) asla aday olmaz.
-- Program artıkları Çöp Kutusu'na gider (geri alınabilir); her işlem `%APPDATA%\Penguin\log.txt` dosyasına yazılır.
-- Yönetici izni gerekenler varsayılan olarak işaretsizdir; Penguin sürekli yönetici olarak çalışmaz.
-- BIOS güncellemez (yanlış giderse anakart açılmayabilir; bu iş üreticinin aracıyla yapılmalı).
+Cleanup and uninstall follow the rules in [PLAN.md](PLAN.md) section 5, and the whole app was audited for security; see [SECURITY.md](SECURITY.md).
 
-## İndir ve kur
+- Nothing is deleted without your approval; every item is re-validated right before deletion.
+- Windows, Microsoft and driver folders, your personal folders (Desktop, Documents…) and folders containing projects (`.git`, `.sln`, `package.json`, Unity projects…) are never candidates.
+- Program leftovers go to the Recycle Bin (undoable); every action is logged to `%APPDATA%\Penguin\log.txt`.
+- Admin-only items are unchecked by default; Penguin never runs as admin all the time.
+- No telemetry, no background network connections, no auto-updates.
+- No BIOS updates (if it goes wrong the motherboard may not boot; use the vendor's tool).
 
-**[Son sürümü indir (Penguin.exe)](https://github.com/OmerP14/pati/releases/latest)** → çift tıkla, kendini kurar. Yeni bir sürümü açınca eskisinin üstüne kurulur.
-
-## Kurulum (ayrıntılar)
-
-**Gereksinim:** Windows 10 / 11 ve [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
-
-Kaynaktan derleyip tek dosya exe oluşturmak için:
+## Build from source
 
 ```
 dotnet publish src/Penguin -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
 ```
 
-`publish\Penguin.exe` dosyasını çalıştırman yeterli, kendini kurar: exe `%LOCALAPPDATA%\Programs\Penguin` klasörüne kopyalanır, Başlat menüsüne eklenir ve Windows'un **Yüklü uygulamalar** listesinde görünür (yönetici izni gerekmez). Kaldırmak için **Ayarlar › Kurulum › Kaldır** ya da Windows Ayarlar › Uygulamalar › Penguin › Kaldır.
-
-Geliştirme sırasında:
+Run `publish\Penguin.exe` and it installs itself. During development:
 
 ```
 dotnet run --project src/Penguin
 ```
 
-## Teknik
-
-C# / .NET 10, WinForms (WPF/Electron/WebView yok), NuGet paketi yok. Penguen ve balonlar katmanlı pencere (`UpdateLayeredWindow`) ile çizilir; arayüzler kendi çizimimiz. Ayrıntılı plan ve kurallar: [PLAN.md](PLAN.md).
-
----
-
-## English
-
-**Penguin** is a tiny pixel-art penguin that lives above your Windows taskbar. Click it to find files, clean up leftovers from uninstalled programs, temporary files and old caches, uninstall programs (with their own uninstaller, then remove what they left behind), see the battery of wireless devices (Razer receivers and Bluetooth, with charge-time estimates), and install Windows, driver and program updates.
-
-It uses about 1-3 MB of memory while asleep, 0% CPU when idle, and ships as a single ~620 KB exe. When left alone for a minute it entertains itself in place: music, reading, coding, a kiss, a visit from a small purple friend, waddling around, dancing, sneezing, eating a fish, bubble gum or juggling snowballs. It only goes online when you press "Check for updates", never deletes anything without your approval, and never touches system folders, your personal folders or your projects. The UI is available in Turkish and English (Settings → Language).
-
-**[Download the latest Penguin.exe](https://github.com/OmerP14/pati/releases/latest)** and double-click it. Requires Windows 10/11 and the .NET 10 Desktop Runtime. Or build with the `dotnet publish` command above. Just run the exe and it installs itself: it copies itself to `%LOCALAPPDATA%\Programs\Penguin`, adds a Start menu shortcut and an entry in Windows' installed apps (no admin needed). Uninstall from Settings or from Windows Settings › Apps.
+C# / .NET 10, WinForms (no WPF/Electron/WebView), no NuGet packages. The penguin and bubbles are drawn with layered windows (`UpdateLayeredWindow`); all UI is custom drawn. Full plan and rules: [PLAN.md](PLAN.md).

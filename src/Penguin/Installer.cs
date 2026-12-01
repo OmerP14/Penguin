@@ -78,21 +78,29 @@ internal static class Installer
         // Çalışan diğer Penguin'leri kapat (ör. Windows Ayarlar'dan kaldırılırken).
         foreach (var p in Process.GetProcessesByName("Penguin"))
         {
-            try { if (p.Id != Environment.ProcessId) { p.Kill(); p.WaitForExit(3000); } } catch { }
+            // Sadece gerçekten Penguin olanlar (aynı adlı başka bir programa dokunma).
+            try
+            {
+                if (p.Id != Environment.ProcessId && p.MainModule?.FileName is { } exe
+                    && (exe.Equals(InstalledExe, StringComparison.OrdinalIgnoreCase) || exe.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)))
+                { p.Kill(); p.WaitForExit(3000); }
+            }
+            catch { }
             finally { p.Dispose(); }
         }
 
         try { using var run = Registry.CurrentUser.OpenSubKey(RunKey, writable: true); run?.DeleteValue("Penguin", false); } catch { }
         try { if (File.Exists(StartMenuShortcut)) File.Delete(StartMenuShortcut); } catch { }
         try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false); } catch { }
-        try { if (Directory.Exists(Settings.Folder)) Directory.Delete(Settings.Folder, recursive: true); } catch { }
+        try { if (Directory.Exists(Settings.Folder) && !SafeFile.HasLinkInPath(Settings.Folder)) Directory.Delete(Settings.Folder, recursive: true); } catch { }
 
         // Kurulum klasörü: çalışan exe kendini silemez → kapandıktan sonra sil. SADECE tam kurulum klasörü.
         string dir = Path.GetFullPath(InstallDir);
         string expected = Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Penguin"));
-        if (Directory.Exists(dir) && string.Equals(dir, expected, StringComparison.OrdinalIgnoreCase) && dir.EndsWith(@"\Programs\Penguin", StringComparison.OrdinalIgnoreCase))
+        if (Directory.Exists(dir) && string.Equals(dir, expected, StringComparison.OrdinalIgnoreCase) && dir.EndsWith(@"\Programs\Penguin", StringComparison.OrdinalIgnoreCase)
+            && !SafeFile.HasLinkInPath(dir))
         {
-            Process.Start(new ProcessStartInfo("cmd.exe", $"/c timeout /t 3 /nobreak >nul & rmdir /s /q \"{dir}\"")
+            Process.Start(new ProcessStartInfo(SafeFile.System32("cmd.exe"), $"/c \"\"{SafeFile.System32("timeout.exe")}\" /t 3 /nobreak >nul & rmdir /s /q \"{dir}\"\"")
             {
                 CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden,
             })?.Dispose();

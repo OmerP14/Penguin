@@ -156,7 +156,10 @@ internal static class UpdateChecker
         exitCode = -1;
         try
         {
-            var psi = new ProcessStartInfo("winget", args)
+            // Tam yol: "winget" adıyla uygulama/çalışma klasörüne bırakılmış başka bir exe çalışmasın.
+            string winget = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "winget.exe");
+            if (!File.Exists(winget)) return null; // winget yok
+            var psi = new ProcessStartInfo(winget, args)
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
@@ -212,7 +215,7 @@ internal static class UpdateChecker
         {
             string dir = SafetyGuard.Normalize(Path.Combine(Path.GetTempPath(), "Penguin"));
             string job = SafetyGuard.Normalize(jobFile);
-            if (!LeftoverScanner.IsUnder(job, dir) || !job.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return 2;
+            if (!LeftoverScanner.IsUnder(job, dir) || !job.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || SafeFile.HasLinkInPath(job)) return 2;
             var wanted = new HashSet<string>(JsonSerializer.Deserialize(File.ReadAllText(job), CleanJson.Default.StringArray) ?? Array.Empty<string>());
 
             int installed = 0, failed = 0;
@@ -257,8 +260,7 @@ internal static class UpdateChecker
             finally { Marshal.FinalReleaseComObject(session); }
 
             Cleaner.Log($"Güncelleme  Windows: {installed} kuruldu, {failed} kurulamadı{(reboot ? ", yeniden başlatma gerekiyor" : "")}");
-            File.WriteAllText(job + ".sonuc", JsonSerializer.Serialize(new WuInstallResult(installed, failed, reboot), UpdateJson.Default.WuInstallResult));
-            return 0;
+            return SafeFile.WriteNew(job + ".sonuc", JsonSerializer.Serialize(new WuInstallResult(installed, failed, reboot), UpdateJson.Default.WuInstallResult)) ? 0 : 1;
         }
         catch (Exception ex)
         {

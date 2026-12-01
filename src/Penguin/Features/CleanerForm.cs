@@ -661,9 +661,9 @@ internal sealed class CleanerForm : Form
         try
         {
             if (item.Kind != LeftoverKind.Folder || File.Exists(item.Path))
-                Process.Start("explorer.exe", $"/select,\"{item.Path}\"")?.Dispose();
+                Process.Start(SafeFile.WindowsDir("explorer.exe"), $"/select,\"{item.Path}\"")?.Dispose();
             else
-                Process.Start("explorer.exe", $"\"{item.Path}\"")?.Dispose();
+                Process.Start(SafeFile.WindowsDir("explorer.exe"), $"\"{item.Path}\"")?.Dispose();
         }
         catch { }
     }
@@ -688,7 +688,7 @@ internal sealed class CleanerForm : Form
     {
         if (_mode == Mode.Done)
         {
-            try { Process.Start("notepad.exe", $"\"{Cleaner.LogPath}\"")?.Dispose(); } catch { }
+            try { Process.Start(SafeFile.System32("notepad.exe"), $"\"{Cleaner.LogPath}\"")?.Dispose(); } catch { }
             return;
         }
 

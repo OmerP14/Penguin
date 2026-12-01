@@ -153,11 +153,11 @@ internal static class ForceRemover
         {
             string dir = SafetyGuard.Normalize(Path.Combine(Path.GetTempPath(), "Penguin"));
             string job = SafetyGuard.Normalize(jobFile);
-            if (!LeftoverScanner.IsUnder(job, dir) || !job.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return 2;
+            if (!LeftoverScanner.IsUnder(job, dir) || !job.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || SafeFile.HasLinkInPath(job)) return 2;
             var parts = JsonSerializer.Deserialize(File.ReadAllText(job), CleanJson.Default.StringArray);
             if (parts is not { Length: 3 }) return 2;
             if (!Enum.TryParse(parts[0], out RegistryHive hive) || !Enum.TryParse(parts[1], out RegistryView view)) return 2;
-            if (parts[2].Contains('\\') || parts[2].Contains("..")) return 2; // sadece Uninstall altındaki tek bir anahtar
+            if (string.IsNullOrWhiteSpace(parts[2]) || parts[2].Contains('\\') || parts[2].Contains('/') || parts[2].Contains("..")) return 2; // sadece Uninstall altındaki tek bir anahtar
             return RemoveCore(hive, view, parts[2]) ? 0 : 1;
         }
         catch { return 1; }
@@ -185,18 +185,30 @@ internal static class ForceRemover
             foreach (var s in plan.Shortcuts) Cleaner.Log($"Çöp Kutusu              {s}");
 
         // Kaldırma kaydı: önce yedek, sonra sil.
+        // Yedek .reg dosyasını Penguin kendisi yazar (reg.exe yok); yönetici olarak kullanıcının klasörüne
+        // sadece SafeFile ile, bağlantı/junction tuzaklarını kontrol ederek.
         string backupDir = Path.Combine(Settings.Folder, "yedek");
+        if (SafeFile.HasLinkInPath(backupDir)) { Cleaner.Log($"Kaldırma   {app.Name}: yedek klasörü bir bağlantı — kayıt silinmedi"); return false; }
         Directory.CreateDirectory(backupDir);
         string safeName = string.Concat(app.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        if (safeName.Length > 80) safeName = safeName[..80];
         string backup = Path.Combine(backupDir, $"{DateTime.Now:yyyyMMdd-HHmmss}-{safeName}.reg");
-        string regPath = $@"{(hive == RegistryHive.LocalMachine ? "HKLM" : "HKCU")}\{InstalledApps.UninstallPath}\{subKey}";
-        using (var reg = Process.Start(new ProcessStartInfo("reg.exe", $"export \"{regPath}\" \"{backup}\" /y {(view == RegistryView.Registry32 ? "/reg:32" : "/reg:64")}")
-        { UseShellExecute = false, CreateNoWindow = true })!)
-            reg.WaitForExit(10_000);
-        if (!File.Exists(backup)) { Cleaner.Log($"Kaldırma   {app.Name}: kayıt yedeği alınamadı — kayıt silinmedi"); return false; }
+        string keyPath = InstalledApps.UninstallPath + "\\" + subKey;
 
         using (var root = RegistryKey.OpenBaseKey(hive, view))
-            root.DeleteSubKeyTree(InstalledApps.UninstallPath + "\\" + subKey, throwOnMissingSubKey: false);
+        {
+            using (var key = root.OpenSubKey(keyPath))
+            {
+                if (key is null) return true; // zaten yok
+                string text = RegExport.Export(key, $@"{(hive == RegistryHive.LocalMachine ? "HKEY_LOCAL_MACHINE" : "HKEY_CURRENT_USER")}\{keyPath}");
+                if (!SafeFile.WriteNew(backup, System.Text.Encoding.Unicode.GetPreamble().Concat(System.Text.Encoding.Unicode.GetBytes(text)).ToArray()))
+                {
+                    Cleaner.Log($"Kaldırma   {app.Name}: kayıt yedeği alınamadı — kayıt silinmedi");
+                    return false;
+                }
+            }
+            root.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+        }
         Cleaner.Log($"Kaldırma   {app.Name}: kaldırma kaydı silindi (yedek: {backup})");
         return true;
     }
@@ -225,4 +237,47 @@ internal static class ForceRemover
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHFileOperation(ref SHFILEOPSTRUCT op);
+}
+
+/// <summary>Bir kayıt anahtarını, regedit'in açabileceği .reg metnine (sürüm 5.00) çevirir. Sadece okur.</summary>
+internal static class RegExport
+{
+    public static string Export(RegistryKey key, string fullName)
+    {
+        var sb = new System.Text.StringBuilder("Windows Registry Editor Version 5.00\r\n\r\n");
+        Write(sb, key, fullName, 0);
+        return sb.ToString();
+    }
+
+    private static void Write(System.Text.StringBuilder sb, RegistryKey key, string name, int depth)
+    {
+        if (depth > 32) return;
+        sb.Append('[').Append(name).Append("]\r\n");
+        foreach (var v in key.GetValueNames())
+        {
+            sb.Append(v.Length == 0 ? "@" : $"\"{Esc(v)}\"").Append('=');
+            object? val = key.GetValue(v, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            switch (key.GetValueKind(v), val)
+            {
+                case (RegistryValueKind.String, string s) when s.Contains('\r') || s.Contains('\n'): Hex(sb, "hex(1)", System.Text.Encoding.Unicode.GetBytes(s + "\0")); break;
+                case (RegistryValueKind.String, string s): sb.Append('"').Append(Esc(s)).Append('"'); break;
+                case (RegistryValueKind.DWord, int d): sb.Append("dword:").Append(((uint)d).ToString("x8")); break;
+                case (RegistryValueKind.QWord, long q): Hex(sb, "hex(b)", BitConverter.GetBytes(q)); break;
+                case (RegistryValueKind.ExpandString, string s): Hex(sb, "hex(2)", System.Text.Encoding.Unicode.GetBytes(s + "\0")); break;
+                case (RegistryValueKind.MultiString, string[] m): Hex(sb, "hex(7)", System.Text.Encoding.Unicode.GetBytes(string.Concat(m.Select(x => x + "\0")) + "\0")); break;
+                case (_, byte[] b): Hex(sb, "hex", b); break;
+                default: Hex(sb, "hex(0)", Array.Empty<byte>()); break;
+            }
+            sb.Append("\r\n");
+        }
+        sb.Append("\r\n");
+        foreach (var sub in key.GetSubKeyNames())
+        {
+            using var k = key.OpenSubKey(sub);
+            if (k != null) Write(sb, k, name + "\\" + sub, depth + 1);
+        }
+    }
+
+    private static string Esc(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "");
+    private static void Hex(System.Text.StringBuilder sb, string tag, byte[] b) => sb.Append(tag).Append(':').Append(string.Join(",", b.Select(x => x.ToString("x2"))));
 }

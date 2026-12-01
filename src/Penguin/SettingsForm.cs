@@ -115,7 +115,7 @@ internal sealed class SettingsForm : Form
                 L.T("Kurulu", "Installed"),
                 Installer.InstallDir,
                 L.T("Klasörü aç", "Open folder"), primary: false,
-                () => System.Diagnostics.Process.Start("explorer.exe", $"\"{Installer.InstallDir}\"")?.Dispose());
+                () => System.Diagnostics.Process.Start(SafeFile.WindowsDir("explorer.exe"), $"\"{Installer.InstallDir}\"")?.Dispose());
         AddButton(
             L.T("Penguin'i kaldır", "Uninstall Penguin"),
             L.T("Kısayolu, ayarları, kayıtları ve \"Windows ile başlat\"ı siler. Temizlikte Çöp Kutusu'na taşıdıkların orada kalır.",

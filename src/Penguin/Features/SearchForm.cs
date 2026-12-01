@@ -574,7 +574,7 @@ internal sealed class SearchForm : Form
         {
             // Gezgin üzerinden aç: açılan program (Chrome, PDF okuyucu…) Penguin'in alt süreci olmaz,
             // Görev Yöneticisi'nde Penguin'in altında gruplanmaz.
-            Process.Start("explorer.exe", $"\"{hit.Path}\"")?.Dispose();
+            Process.Start(SafeFile.WindowsDir("explorer.exe"), $"\"{hit.Path}\"")?.Dispose();
         }
         catch (Exception ex)
         {
@@ -586,7 +586,7 @@ internal sealed class SearchForm : Form
     {
         if (Selected is not { } hit)
             return;
-        try { Process.Start("explorer.exe", $"/select,\"{hit.Path}\"")?.Dispose(); }
+        try { Process.Start(SafeFile.WindowsDir("explorer.exe"), $"/select,\"{hit.Path}\"")?.Dispose(); }
         catch { /* Gezgin açılamadı: sessizce geç */ }
     }
 

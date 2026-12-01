@@ -368,6 +368,62 @@ using (var g = Graphics.FromImage(sheet))
 sheet.Save(sheetPath, ImageFormat.Png);
 Console.WriteLine($"ok → {sheetPath} ({rows.Length} satır)");
 
+// ───────────── README GIF'leri ─────────────
+// 1) Nefes alan penguen (docs/images/penguin.gif)
+{
+    int[] seq = { 0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1, 3, 0, 1, 2, 1 }; // nefes… göz kırp… nefes
+    var frames = seq.Select(i => Scale(idle[i], 6)).ToList();
+    Gif.Write(Path.Combine(root, "docs", "images", "penguin.gif"), frames, 37); // ~2,7 kare/sn (uygulamadaki gibi)
+    Console.WriteLine("ok → docs/images/penguin.gif");
+}
+// 2) 11 eğlence animasyonu aynı anda (docs/images/animations.gif). Kare sıraları PenguinBrain.FunTable ile aynı.
+{
+    var cells = new (Bitmap[] Row, int[] Seq, int Ticks)[]
+    {
+        (music, new[] { 0, 1, 2, 3 }, 3),
+        (read, new[] { 0, 1, 0, 1, 0, 3, 0, 1, 2, 2, 0, 1, 0, 1, 3, 0 }, 4),
+        (code, new[] { 0, 0, 0, 1, 1, 1, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3 }, 2),
+        (kiss, new[] { 0, 0, 1, 2, 3, 3 }, 3),
+        (friend, new[] { 0, 0, 1, 1, 1, 2, 3, 2, 3, 2, 3, 1, 1, 0, 0 }, 4),
+        (wander, new[] { -1, 0, 1, 2, 3, 3, 3, 2, 1, 0, -1, -1, 4, 5, 6, 7, 7, 7, 6, 5, 4, -1 }, 3),
+        (dance, new[] { 0, 1, 2, 3 }, 3),
+        (sneeze, new[] { -1, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3, -1 }, 3),
+        (fish, new[] { 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3 }, 3),
+        (gum, new[] { -1, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3 }, 3),
+        (juggle, new[] { 0, 1, 2, 3, 4, 5 }, 2),
+        (baseRows[2], new[] { 0, 0, 1, 1 }, 4), // uyku
+    };
+    const int Z = 3, Cols = 6, Ticks = 72; // 72 tick × 125 ms = 9 sn döngü
+    var frames = new List<Bitmap>();
+    for (int t = 0; t < Ticks; t++)
+    {
+        var fr = new Bitmap(F * Z * Cols, F * Z * 2, PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(fr);
+        g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        for (int c = 0; c < cells.Length; c++)
+        {
+            var (row, seq, ticks) = cells[c];
+            int k = seq[(t / ticks) % seq.Length];
+            var src = k < 0 ? idle[0] : row[k];
+            g.DrawImage(src, new Rectangle(c % Cols * F * Z, c / Cols * F * Z, F * Z, F * Z));
+        }
+        frames.Add(fr);
+    }
+    Gif.Write(Path.Combine(root, "docs", "images", "animations.gif"), frames, 12);
+    Console.WriteLine("ok → docs/images/animations.gif");
+}
+
+Bitmap Scale(Bitmap b, int z)
+{
+    var n = new Bitmap(F * z, F * z, PixelFormat.Format32bppArgb);
+    using var g = Graphics.FromImage(n);
+    g.InterpolationMode = InterpolationMode.NearestNeighbor;
+    g.PixelOffsetMode = PixelOffsetMode.Half;
+    g.DrawImage(b, new Rectangle(0, 0, F * z, F * z));
+    return n;
+}
+
 if (args.Length > 0) // büyütülmüş önizleme
 {
     const int S = 6;
