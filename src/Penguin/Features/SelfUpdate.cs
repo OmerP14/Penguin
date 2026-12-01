@@ -18,7 +18,7 @@ internal sealed record PenguinRelease(Version Version, string Tag, string Downlo
 /// </summary>
 internal static class SelfUpdate
 {
-    private const string LatestApi = "https://api.github.com/repos/OmerP14/pati/releases/latest";
+    private const string LatestApi = "https://api.github.com/repos/OmerP14/Penguin/releases/latest";
     private static readonly string[] AllowedHosts = { "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com" };
 
     public static Version Current => Assembly.GetExecutingAssembly().GetName().Version is { } v ? new Version(v.Major, v.Minor, Math.Max(0, v.Build)) : new Version(0, 0, 0);

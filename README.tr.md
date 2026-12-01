@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/OmerP14/pati/releases/latest"><b>⬇️ Penguin.exe'yi indir</b></a>
+  <a href="https://github.com/OmerP14/Penguin/releases/latest"><b>⬇️ Penguin.exe'yi indir</b></a>
   &nbsp;·&nbsp; Windows 10 / 11 &nbsp;·&nbsp; ~620 KB
 </p>
 
@@ -25,7 +25,7 @@
 
 ## İndir ve kur
 
-1. Son sürümden **[Penguin.exe](https://github.com/OmerP14/pati/releases/latest)** dosyasını indir.
+1. Son sürümden **[Penguin.exe](https://github.com/OmerP14/Penguin/releases/latest)** dosyasını indir.
 2. Çift tıkla, kendini kurar: `%LOCALAPPDATA%\Programs\Penguin` klasörüne kopyalanır, Başlat menüsüne eklenir ve Windows'un **Yüklü uygulamalar** listesinde görünür (yönetici izni gerekmez).
 3. **Kendini günceller:** açılışta, günde en fazla bir kez GitHub'da yeni sürüm var mı bakar; varsa kurmadan önce sorar (Ayarlar › Kurulum'dan kapatılabilir). Yeni bir exe'yi elle açarsan da eskisinin üstüne kurulur.
 

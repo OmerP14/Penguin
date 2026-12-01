@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/OmerP14/pati/releases/latest"><b>⬇️ Download Penguin.exe</b></a>
+  <a href="https://github.com/OmerP14/Penguin/releases/latest"><b>⬇️ Download Penguin.exe</b></a>
   &nbsp;·&nbsp; Windows 10 / 11 &nbsp;·&nbsp; ~620 KB
 </p>
 
@@ -25,7 +25,7 @@
 
 ## Download & install
 
-1. Download **[Penguin.exe](https://github.com/OmerP14/pati/releases/latest)** from the latest release.
+1. Download **[Penguin.exe](https://github.com/OmerP14/Penguin/releases/latest)** from the latest release.
 2. Double-click it. It installs itself: copies itself to `%LOCALAPPDATA%\Programs\Penguin`, adds a Start menu shortcut and appears in Windows' **Installed apps** (no admin needed).
 3. **Updates itself:** at most once a day on startup it checks GitHub for a new version and asks before installing (can be turned off in Settings › Installation). A newer exe opened by hand also installs over the old one.
 
