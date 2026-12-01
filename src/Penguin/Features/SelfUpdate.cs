@@ -44,6 +44,7 @@ internal static class SelfUpdate
             string tag = root.GetProperty("tag_name").GetString() ?? "";
             if (!Version.TryParse(tag.TrimStart('v', 'V'), out var v)) return null;
             v = new Version(v.Major, v.Minor, Math.Max(0, v.Build));
+            Cleaner.Log($"Penguin     sürüm denetimi: GitHub'da {tag}, kurulu {Current}");
             if (v <= Current) return null;
 
             foreach (var asset in root.GetProperty("assets").EnumerateArray())
@@ -55,7 +56,12 @@ internal static class SelfUpdate
             }
             return null;
         }
-        catch { return null; } // internet yok, GitHub cevap vermedi...: sessizce geç
+        catch (Exception ex)
+        {
+            // internet yok, GitHub cevap vermedi...: kullanıcıyı rahatsız etme, sadece log'a yaz
+            Cleaner.Log($"Penguin     sürüm denetimi yapılamadı: {(ex.InnerException ?? ex).GetType().Name}: {(ex.InnerException ?? ex).Message}");
+            return null;
+        }
     }
 
     /// <summary>İndirir, doğrular ve kurulumu başlatır. true dönerse çağıran Penguin'i kapatmalı.</summary>

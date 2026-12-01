@@ -222,6 +222,9 @@ internal sealed class PenguinWindow : Form
                    L.T("Güncelle", "Update"), _menu?.Icon))
         {
             dlg.StartPosition = FormStartPosition.CenterScreen;
+            dlg.TopMost = true; // Penguin öndeki uygulama değilken de görünsün, pencerelerin arkasında kalmasın
+            dlg.ShowInTaskbar = true;
+            dlg.Shown += (_, _) => dlg.Activate();
             if (dlg.ShowDialog() != DialogResult.OK) return;
         }
 
