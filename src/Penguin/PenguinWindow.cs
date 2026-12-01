@@ -189,14 +189,31 @@ internal sealed class PenguinWindow : Form
     }
 
     /// <summary>GitHub'da Penguin'in yeni sürümü var mı? Varsa sorar, onaylanırsa indirip kurar ve kapanır.</summary>
-    private async Task CheckSelfUpdateAsync()
+    private bool _checkingSelfUpdate;
+
+    /// <param name="manual">Ayarlar'daki "Şimdi denetle": tam ekran/gizli olsa da bakar ve sonucu söyler.</param>
+    private async Task CheckSelfUpdateAsync(bool manual = false)
     {
-        if (_fullscreen || _userHidden) return; // oyundayken / gizliyken sorma; bir sonraki açılışta yine bakar
+        if (_checkingSelfUpdate) return;
+        if (!manual && (_fullscreen || _userHidden)) return; // oyundayken / gizliyken sorma; bir sonraki açılışta yine bakar
+        _checkingSelfUpdate = true;
+        try { await CheckSelfUpdateCoreAsync(manual); }
+        finally { _checkingSelfUpdate = false; }
+    }
+
+    private async Task CheckSelfUpdateCoreAsync(bool manual)
+    {
+        if (manual) Say(L.T("Yeni sürüm var mı bakıyorum…", "Checking for a new version…"));
         var release = await Features.SelfUpdate.CheckAsync();
         _settings.LastUpdateCheck = DateTime.Now;
         _settings.Save();
         ReleaseMemory();
-        if (release is null || IsDisposed) return;
+        if (IsDisposed) return;
+        if (release is null)
+        {
+            if (manual) Say(L.T($"Güncelim! (sürüm {Features.SelfUpdate.Current})", $"I'm up to date! (version {Features.SelfUpdate.Current})"));
+            return;
+        }
 
         using (var dlg = new ConfirmDialog(
                    L.T($"Penguin'in yeni sürümü var ({release.Tag})", $"A new Penguin is available ({release.Tag})"),
@@ -383,7 +400,7 @@ internal sealed class PenguinWindow : Form
             _settingsForm.Activate();
             return;
         }
-        _settingsForm = new SettingsForm(_settings, ApplySettings, _menu!.Icon);
+        _settingsForm = new SettingsForm(_settings, ApplySettings, _menu!.Icon) { CheckForUpdate = () => _ = CheckSelfUpdateAsync(manual: true) };
         _settingsForm.FormClosed += (_, _) => { _settingsForm = null; CollectSoon(); };
         _settingsForm.Show();
         _settingsForm.Activate();

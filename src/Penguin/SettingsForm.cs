@@ -11,6 +11,10 @@ internal sealed class SettingsForm : Form
     private readonly TableLayoutPanel _rows = new();
     private readonly Panel _scroller = new();
 
+    /// <summary>"Şimdi denetle" düğmesi: penguen pencerenin kendini güncelleme denetimini başlatır.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action? CheckForUpdate { get; init; }
+
     public SettingsForm(Settings settings, Action apply, Icon icon)
     {
         _settings = settings;
@@ -104,6 +108,12 @@ internal sealed class SettingsForm : Form
             () => _settings.CopyScreenshots, v => _settings.CopyScreenshots = v);
 
         AddSection(L.T("Kurulum", "Installation"));
+        AddButton(
+            L.T($"Penguin {Features.SelfUpdate.Current}", $"Penguin {Features.SelfUpdate.Current}"),
+            _settings.LastUpdateCheck is { } last
+                ? L.T($"Kurulu sürüm. Son denetim: {last.ToString("d MMMM, HH:mm", L.Culture)}", $"Installed version. Last checked: {last.ToString("MMMM d, HH:mm", L.Culture)}")
+                : L.T("Kurulu sürüm. Henüz yeni sürüm denetlenmedi.", "Installed version. Not checked for a new version yet."),
+            L.T("Şimdi denetle", "Check now"), primary: false, () => CheckForUpdate?.Invoke());
         AddToggle(
             L.T("Yeni sürümleri kendiliğinden denetle", "Check for new versions automatically"),
             L.T("Açılışta, günde en fazla bir kez GitHub'da Penguin'in yeni sürümüne bakar; varsa kurmadan önce sorar.",
