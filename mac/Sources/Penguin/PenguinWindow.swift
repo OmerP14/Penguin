@@ -28,7 +28,10 @@ final class PenguinWindow: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         // Tüm masaüstlerinde görünür; Mission Control'de kıpırdamaz, Cmd+` ile seçilmez.
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        // .fullScreenNone: tam ekran masaüstlerine HİÇ taşınmaz → tam ekrana geçerken macOS onu
+        // masaüstüyle birlikte anında kaydırır (algılamayı beklemez). Denendi: bu olmadan Dock'ta
+        // görünmeyen uygulamaların pencereleri tam ekranda da görünür.
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         contentView = penguinView
         penguinView.owner = self
 
@@ -108,11 +111,8 @@ final class PenguinView: NSView {
         dragging = false
     }
 
-    // ───────────── Sağ tık (geçici: menü Aşama M3'te gelir) ─────────────
-
-    override func menu(for event: NSEvent) -> NSMenu? {
-        let menu = NSMenu()
-        menu.addItem(withTitle: "Çıkış", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
-        return menu
+    // Sağ tık da aynı menüyü açar.
+    override func rightMouseDown(with event: NSEvent) {
+        owner?.onClick?()
     }
 }

@@ -1,0 +1,100 @@
+import AppKit
+
+/// Penguenin sol tık menüsü + menü çubuğu ikonu.
+/// Henüz yapılmamış özellikler soluk görünür (sonraki aşamalarda açılır).
+final class PenguinMenu: NSObject, NSMenuDelegate {
+    private let window: PenguinWindow
+    private let statusItem: NSStatusItem
+    private let showHideItem = NSMenuItem()
+
+    /// Kullanıcı "Gizle" dedi.
+    var onSetHidden: ((Bool) -> Void)?
+    private(set) var userHidden = false
+
+    init(window: PenguinWindow) {
+        self.window = window
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        super.init()
+
+        // Menü çubuğu ikonu: penguenin oturan karesi.
+        if let button = statusItem.button {
+            let image = NSImage(cgImage: window.sprites.frame(.idle, 0), size: NSSize(width: 22, height: 22))
+            button.image = image
+            button.imageScaling = .scaleProportionallyDown
+            button.toolTip = "Penguin"
+        }
+        statusItem.menu = makeStatusMenu()
+    }
+
+    // ───────────── Penguen menüsü (sol tık) ─────────────
+
+    func popUp() {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        add(menu, "Dosya bul", "magnifyingglass", nil)
+        add(menu, "Temizlik", "sparkles", nil)
+        add(menu, "Program kaldır", "trash", nil)
+        add(menu, "Cihaz şarjları", "battery.75percent", nil)
+        add(menu, "Güncellemeler", "arrow.triangle.2.circlepath", nil)
+        add(menu, "Ayarlar", "gearshape", nil)
+        menu.addItem(.separator())
+        add(menu, "Gizle", "eye.slash", #selector(hide))
+        add(menu, "Çıkış", "power", #selector(quit))
+
+        // Penguenin üstünde açılır; dışarı tıklayınca kendiliğinden kapanır.
+        // Verilen nokta menünün SOL ÜST köşesidir → menü yüksekliği kadar yukarıdan başlat ki
+        // alt kenarı penguenin başına otursun. Ekrana sığmazsa macOS kendisi kaydırır.
+        guard let view = window.contentView else { return }
+        let x = (view.bounds.width - menu.size.width) / 2
+        menu.popUp(positioning: nil, at: NSPoint(x: x, y: view.bounds.height + menu.size.height + 2), in: view)
+    }
+
+    private func add(_ menu: NSMenu, _ title: String, _ symbol: String, _ action: Selector?) {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        item.isEnabled = action != nil
+        menu.addItem(item)
+    }
+
+    // ───────────── Menü çubuğu menüsü ─────────────
+
+    private func makeStatusMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        showHideItem.action = #selector(toggleHidden)
+        showHideItem.target = self
+        menu.addItem(showHideItem)
+        let reset = NSMenuItem(title: "Penguin'i yerine getir", action: #selector(resetPosition), keyEquivalent: "")
+        reset.target = self
+        menu.addItem(reset)
+        menu.addItem(.separator())
+        let quitItem = NSMenuItem(title: "Çıkış", action: #selector(quit), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
+        menu.delegate = self
+        return menu
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        showHideItem.title = userHidden ? "Göster" : "Gizle"
+    }
+
+    // ───────────── Eylemler ─────────────
+
+    @objc private func hide() { setHidden(true) }
+    @objc private func toggleHidden() { setHidden(!userHidden) }
+
+    @objc private func resetPosition() {
+        window.moveToDefaultPlace()
+        setHidden(false)
+    }
+
+    private func setHidden(_ hidden: Bool) {
+        guard hidden != userHidden else { return }
+        userHidden = hidden
+        onSetHidden?(hidden)
+    }
+
+    @objc private func quit() { NSApp.terminate(nil) }
+}

@@ -223,7 +223,7 @@ Windows kodu (WinForms, P/Invoke, registry) Mac'te çalışmaz; Mac sürümü ay
 
 - [x] **Aşama M1 — İskelet:** Swift Package, `build.sh` → `Penguin.app` (Dock'ta görünmez). Kenarlıksız şeffaf pencere, Dock'un üstünde sağ altta sabit penguen, sürükleme, sağ tık → Çıkış. RAM ölçümü. ✅ Ölçüm: ~11 MB bellek, boşta %0 CPU, uygulama 91 KB.
 - [x] **Aşama M2 — Canlanma:** Durum makinesi (oturma, uyuma, zıplama, 11 eğlence animasyonu) Windows'takiyle aynı; uyurken timer durur (CPU %0). ✅ Ölçüm: uyanıkken %0,2–0,3 CPU / 11 MB, uyurken %0 CPU (20 sn'de hiç CPU zamanı yok) / 10 MB. Kareler katman içeriği olarak verilir (çizim yok, `nearest` ölçekleme).
-- [ ] **Aşama M3 — Menü + menü çubuğu ikonu:** Sol tık menüsü, menü çubuğu ikonu (Göster/Gizle, Çıkış), tam ekranda gizlenme.
+- [x] **Aşama M3 — Menü + menü çubuğu ikonu:** Sol tık menüsü, menü çubuğu ikonu (Göster/Gizle, Çıkış), tam ekranda gizlenme. ✅ Menü penguenin üstünde açılır (sol/sağ tık), menü çubuğunda Gizle/Göster, "Penguin'i yerine getir", Çıkış. Tam ekran: pencere `.fullScreenNone` ile tam ekran masaüstlerine hiç taşınmaz (anında kaybolur; bu olmadan Dock'ta görünmeyen uygulamaların pencereleri tam ekranda da görünür). Timer'ları durdurmak için olay tabanlı algılama: masaüstü/uygulama değişince 1,5 sn'lik kısa kontrol serisi; işaret = Dock'un ekranı kaplayan penceresi yok + ekran genişliğinde alt kenara inen pencere var (çentikli ekran ve Chrome'un ayrı araç çubuğu pencereleri için). ~13 MB.
 - [ ] **Aşama M4 — Dosya bul:** Spotlight + yedek tarama; çift tık → aç, sağ tık → Finder'da göster.
 - [ ] **Aşama M5 — Artık temizliği:** Tarama + gösterme, sonra onaylı Çöp'e gönderme, log, güvenlik testleri.
 - [ ] **Aşama M6 — Cihaz şarjları:** IOKit ile Bluetooth cihaz pilleri.
