@@ -1,11 +1,11 @@
 import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var sprites: Sprites!
     private var window: PenguinWindow!
+    private var brain: PenguinBrain!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard let loaded = Sprites(scale: 2) else {
+        guard let sprites = Sprites(scale: 2) else {
             let alert = NSAlert()
             alert.messageText = "Penguin"
             alert.informativeText = "Sprite sheet bulunamadı: penguin.png"
@@ -13,8 +13,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        sprites = loaded
         window = PenguinWindow(sprites: sprites)
-        window.show(sprites.frame(.idle, 0))
+        brain = PenguinBrain(window: window)
+
+        window.onClick = { [unowned self] in brain.onClick() }
+        window.onDragStart = { [unowned self] in brain.interrupt() }
+        window.onDragEnd = { [unowned self] in brain.onDragEnd() }
+
+        brain.start()
+        window.show()
     }
 }

@@ -222,7 +222,7 @@ Windows kodu (WinForms, P/Invoke, registry) Mac'te çalışmaz; Mac sürümü ay
 ## 10.4 Mac aşamaları
 
 - [x] **Aşama M1 — İskelet:** Swift Package, `build.sh` → `Penguin.app` (Dock'ta görünmez). Kenarlıksız şeffaf pencere, Dock'un üstünde sağ altta sabit penguen, sürükleme, sağ tık → Çıkış. RAM ölçümü. ✅ Ölçüm: ~11 MB bellek, boşta %0 CPU, uygulama 91 KB.
-- [ ] **Aşama M2 — Canlanma:** Durum makinesi (oturma, uyuma, zıplama, 11 eğlence animasyonu) Windows'takiyle aynı; uyurken timer durur (CPU %0).
+- [x] **Aşama M2 — Canlanma:** Durum makinesi (oturma, uyuma, zıplama, 11 eğlence animasyonu) Windows'takiyle aynı; uyurken timer durur (CPU %0). ✅ Ölçüm: uyanıkken %0,2–0,3 CPU / 11 MB, uyurken %0 CPU (20 sn'de hiç CPU zamanı yok) / 10 MB. Kareler katman içeriği olarak verilir (çizim yok, `nearest` ölçekleme).
 - [ ] **Aşama M3 — Menü + menü çubuğu ikonu:** Sol tık menüsü, menü çubuğu ikonu (Göster/Gizle, Çıkış), tam ekranda gizlenme.
 - [ ] **Aşama M4 — Dosya bul:** Spotlight + yedek tarama; çift tık → aç, sağ tık → Finder'da göster.
 - [ ] **Aşama M5 — Artık temizliği:** Tarama + gösterme, sonra onaylı Çöp'e gönderme, log, güvenlik testleri.

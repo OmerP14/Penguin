@@ -3,9 +3,17 @@ import AppKit
 /// Penguenin yaşadığı pencere: kenarlıksız, şeffaf, her zaman üstte, tüm masaüstlerinde.
 /// Dock'ta / Cmd+Tab'da görünmez, tıklayınca başka uygulamanın odağını çalmaz.
 final class PenguinWindow: NSPanel {
+    let sprites: Sprites
     private let penguinView: PenguinView
 
+    /// Tıklama (sürüklemeden bırakıldı).
+    var onClick: (() -> Void)?
+    /// Sürükleme başladı / bitti.
+    var onDragStart: (() -> Void)?
+    var onDragEnd: (() -> Void)?
+
     init(sprites: Sprites) {
+        self.sprites = sprites
         let size = sprites.size
         penguinView = PenguinView(frame: NSRect(x: 0, y: 0, width: size, height: size))
 
@@ -22,6 +30,7 @@ final class PenguinWindow: NSPanel {
         // Tüm masaüstlerinde görünür; Mission Control'de kıpırdamaz, Cmd+` ile seçilmez.
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         contentView = penguinView
+        penguinView.owner = self
 
         moveToDefaultPlace()
     }
@@ -29,14 +38,11 @@ final class PenguinWindow: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    func show(_ image: CGImage) {
-        draw(image)
-        orderFrontRegardless()
-    }
+    func show() { orderFrontRegardless() }
 
+    /// Bir kare gösterir. Çizim yok: hazır resim katmana verilir, GPU ölçekler (piksel bozulmaz).
     func draw(_ image: CGImage) {
-        penguinView.image = image
-        penguinView.needsDisplay = true
+        penguinView.setImage(image)
     }
 
     /// Varsayılan yer: ana ekranın sağ altı, Dock'un hemen üstü.
@@ -48,40 +54,58 @@ final class PenguinWindow: NSPanel {
     }
 }
 
-/// Penguen karesini piksel bozulmadan (interpolasyonsuz) çizer, sürüklemeyi ve sağ tık menüsünü yönetir.
+/// Penguen karesini katman içeriği olarak gösterir; tıklama / sürükleme / sağ tık menüsü.
 final class PenguinView: NSView {
-    var image: CGImage?
+    weak var owner: PenguinWindow?
+
     private var dragStart: NSPoint?      // ekran koordinatı
     private var windowStart: NSPoint?
+    private var dragging = false
+    private static let dragThreshold: CGFloat = 3
 
-    override var isFlipped: Bool { false }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let image, let ctx = NSGraphicsContext.current?.cgContext else { return }
-        ctx.clear(bounds)
-        ctx.interpolationQuality = .none
-        ctx.draw(image, in: bounds)
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+        layer?.magnificationFilter = .nearest       // piksel görünümü bozulmasın
+        layer?.contentsGravity = .resize
+        layer?.actions = ["contents": NSNull()]      // kare değişirken geçiş animasyonu yok
     }
 
-    // ───────────── Sürükleme ─────────────
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    func setImage(_ image: CGImage) {
+        layer?.contents = image
+    }
+
+    // ───────────── Tıklama / sürükleme ─────────────
 
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
         dragStart = NSEvent.mouseLocation
         windowStart = window.frame.origin
+        dragging = false
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let window, let dragStart, let windowStart else { return }
         let now = NSEvent.mouseLocation
-        window.setFrameOrigin(NSPoint(x: windowStart.x + now.x - dragStart.x,
-                                      y: windowStart.y + now.y - dragStart.y))
+        let dx = now.x - dragStart.x, dy = now.y - dragStart.y
+        if !dragging {
+            guard abs(dx) > PenguinView.dragThreshold || abs(dy) > PenguinView.dragThreshold else { return }
+            dragging = true
+            owner?.onDragStart?()
+        }
+        window.setFrameOrigin(NSPoint(x: windowStart.x + dx, y: windowStart.y + dy))
     }
 
     override func mouseUp(with event: NSEvent) {
+        if dragging { owner?.onDragEnd?() } else { owner?.onClick?() }
         dragStart = nil
         windowStart = nil
+        dragging = false
     }
 
     // ───────────── Sağ tık (geçici: menü Aşama M3'te gelir) ─────────────
