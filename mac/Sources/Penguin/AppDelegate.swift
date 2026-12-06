@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var welcomeWindow: WelcomeWindow?
     private var devicesWindow: DevicesWindow?
     private var updatesWindow: UpdatesWindow?
+    private var uninstallWindow: UninstallWindow?
     private var settings = Settings.load()
 
     /// Penguen şu an çalışıyor mu (görünür ve gizlenmemiş). Değilse tüm timer'lar durur.
@@ -39,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.onOpenCleaner = { [unowned self] in openCleaner() }
         menu.onOpenDevices = { [unowned self] in openDevices() }
         menu.onOpenUpdates = { [unowned self] in openUpdates() }
+        menu.onOpenUninstall = { [unowned self] in openUninstall() }
 
         // Tam ekran uygulama (oyun, video…) açılınca penguen tamamen durur (CPU %0).
         // Görünmez olmayı macOS anında yapar (.fullScreenNone); bu izleyici timer'ları durdurur.
@@ -105,6 +107,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             devicesWindow = w
         }
         devicesWindow?.show()
+    }
+
+    /// Tek program kaldır penceresi; kaldırma bitince Temizlik o uygulamanın artıklarıyla açılır.
+    private func openUninstall() {
+        if uninstallWindow == nil {
+            let w = UninstallWindow(sprites: window.sprites)
+            w.onWorking = { [unowned self] busy in brain.setWorking(busy) }
+            w.onClose = { [unowned self] in DispatchQueue.main.async { self.uninstallWindow = nil } }
+            w.onUninstalled = { [unowned self] removed in
+                openCleaner()
+                cleanerWindow?.showAfterUninstall(removed)
+            }
+            uninstallWindow = w
+        }
+        uninstallWindow?.show()
     }
 
     /// Tek güncellemeler penceresi; kapanınca bırakılır.

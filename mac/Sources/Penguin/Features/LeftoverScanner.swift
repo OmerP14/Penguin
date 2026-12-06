@@ -79,7 +79,33 @@ enum LeftoverScanner {
 
     // ───────────── Tarama ─────────────
 
-    static func scan(cancelled: () -> Bool = { false }) -> [CleanItem] {
+    /// Penguin'in az önce kaldırdığı uygulama. Onun artıkları yeni değişmiş olsa da (hatta aynı
+    /// üreticinin başka bir uygulaması yüklü olsa da) 🟢 ve işaretli gelir: kullanıcı kaldırmayı kendisi seçti.
+    /// Her şey yine Çöp Sepeti'ne gider (geri alınabilir); proje içeren öğeler yine listeye girmez.
+    struct RemovedApp {
+        let bundleId: String          // küçük harf
+        let names: Set<String>        // normalleştirilmiş ad / çalıştırılabilir adı (≥3 harf)
+        let displayName: String
+
+        init(bundleId: String, name: String, exec: String) {
+            self.bundleId = bundleId.lowercased()
+            displayName = name
+            names = Set([name, exec].map(InstalledApps.normalize).filter { $0.count >= 3 })
+        }
+
+        /// Tarayıcının gruplama anahtarı bu uygulamaya mı ait?
+        func matches(key: String, dns: Bool) -> Bool {
+            if dns {
+                var k = key.lowercased()
+                if k.hasPrefix("team:") { k = k.split(separator: ":", maxSplits: 2).dropFirst(2).first.map(String.init) ?? "" }
+                let id3 = bundleId.split(separator: ".").prefix(3).joined(separator: ".")
+                return !k.isEmpty && (k == bundleId || k == id3 || k.hasPrefix(bundleId + "."))
+            }
+            return names.contains(InstalledApps.normalize(key))
+        }
+    }
+
+    static func scan(justRemoved: RemovedApp? = nil, cancelled: () -> Bool = { false }) -> [CleanItem] {
         let fm = FileManager.default
         let installed = InstalledApps.load()
         var items: [CleanItem] = []
@@ -93,7 +119,8 @@ enum LeftoverScanner {
             let paths = app.paths.flatMap(expandPattern).filter { isCandidatePath($0) }
             paths.forEach { claimed.insert($0) }    // yüklü olsun olmasın, genel taramada tekrar ele alınmaz
             guard !isInstalled, !paths.isEmpty else { continue }
-            items.append(CleanItem(title: app.name, detail: "", paths: paths,
+            let removed = justRemoved.map { r in app.bundlePrefixes.contains { r.bundleId.hasPrefix($0) } } ?? false
+            items.append(CleanItem(title: app.name, detail: removed ? "removed" : "", paths: paths,
                                    group: app.sure ? .sure : .maybe, kind: .trash, checked: app.sure, hint: app.name))
         }
 
@@ -104,6 +131,7 @@ enum LeftoverScanner {
         // 2) Sahipsiz öğeler (kimliğe göre gruplanır: com.firma.uygulama ya da düz ad)
         var orphans: [String: (title: String, paths: [String], dns: Bool)] = [:]
         var orphanOrder: [String] = []
+        var removedKeys = Set<String>()
         for root in roots {
             if cancelled() { return [] }
             let dir = library + "/" + root.dir
@@ -113,8 +141,13 @@ enum LeftoverScanner {
                 let (key, title, dns) = identity(of: name, in: root.dir)
                 guard let key else { continue }
                 if !dns && !root.plainNames { continue }
-                if dns ? owned(dns: key, rawName: name, in: root.dir, installed) : installed.ownsName(key) { continue }
-                if orphans[key] == nil { orphanOrder.append(key); orphans[key] = (title, [], dns) }
+                let removed = justRemoved?.matches(key: key, dns: dns) ?? false
+                if removed {
+                    // Aynı kimlikle hâlâ yüklü bir kopya varsa yine de dokunma.
+                    if installed.bundleIds.contains(key.lowercased()) { continue }
+                    removedKeys.insert(key)
+                } else if dns ? owned(dns: key, rawName: name, in: root.dir, installed) : installed.ownsName(key) { continue }
+                if orphans[key] == nil { orphanOrder.append(key); orphans[key] = (removed ? justRemoved!.displayName : title, [], dns) }
                 orphans[key]!.paths.append(path)
             }
         }
@@ -122,14 +155,14 @@ enum LeftoverScanner {
         for key in orphanOrder {
             let o = orphans[key]!
             // Sadece tek bir ayar dosyasından oluşanlar tek kalemde toplanır (liste kalabalık olmasın).
-            if o.paths.allSatisfy({ $0.hasPrefix(library + "/Preferences/") }) {
+            if !removedKeys.contains(key), o.paths.allSatisfy({ $0.hasPrefix(library + "/Preferences/") }) {
                 lonePrefs += o.paths
                 continue
             }
             o.paths.forEach { claimed.insert($0) }
             let item = CleanItem(title: o.title, detail: o.dns ? key : "", paths: o.paths,
                                  group: .maybe, kind: .trash, checked: false, hint: key)
-            item.detail = o.dns ? "dns" : "plain"   // yaş kuralı ölçümden sonra uygulanır
+            item.detail = removedKeys.contains(key) ? "removed" : o.dns ? "dns" : "plain"   // yaş kuralı ölçümden sonra uygulanır
             items.append(item)
         }
         if !lonePrefs.isEmpty {
@@ -177,6 +210,14 @@ enum LeftoverScanner {
             item.size = size
             item.newest = newest
             if size == 0 && item.kind == .contents { continue }   // boş önbellek göstermeye değmez
+
+            // Az önce kaldırılan uygulamanın artıkları: 🟢 ve işaretli.
+            if item.detail == "removed" {
+                result.append(CleanItem(title: item.title, detail: placesSummary(item.paths), paths: item.paths,
+                                        group: .sure, kind: .trash, checked: true, hint: item.hint)
+                                .with(size: size, newest: newest))
+                continue
+            }
 
             // Son 7 günde değişmiş bir şey hâlâ kullanılıyor olabilir → asla 🟢 değil (bilinenler dahil).
             let recentlyUsed = Date().timeIntervalSince(newest ?? .distantPast) < recentDays

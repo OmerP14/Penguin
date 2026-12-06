@@ -32,6 +32,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSAppleEventsUsageDescription</key><string>App Store'dan kurulan uygulamaları kaldırırken Finder'a Çöp Sepeti'ne taşıtmak için (şifreni macOS sorar). / To have Finder move App Store apps to the Trash when you uninstall them.</string>
 </dict>
 </plist>
 PLIST
