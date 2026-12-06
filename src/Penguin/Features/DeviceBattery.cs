@@ -20,8 +20,11 @@ internal sealed record DeviceBatteryInfo(string Name, DeviceKind Kind, int? Perc
 ///  4) Standart HID pil bilgisi (USB alıcılı kulaklıklar, ör. HyperX): rapor tanımında pil kullanımı
 ///     (Generic Device 0x06/0x20 ya da Battery System 0x85/0x65-0x66) olan cihazlardan sadece OKUNUR (GET).
 ///
-/// Sadece kullanıcı pencereyi açınca / yenileyince okunur; arka planda takip yok.
-/// (Sık sorgu bazı kulaklıklarda bağlantıyı koparabildiği için bilerek seyrek.)
+/// Tam okuma sadece kullanıcı pencereyi açınca / yenileyince yapılır.
+/// Arka plan okuması (30 dakikada bir, şarj tahmini için) HAFİFTİR: cihaza deneme-yanılma sorusu
+/// gönderilmez. Razer'a sadece daha önce çalıştığı bilinen tek soru, standart HID'de sadece daha önce
+/// pil verdiği görülen cihaz sorulur, Bluetooth LE'de Windows'un son bildiği değer kullanılır.
+/// (Alıcıya art arda soru gitmesi fare/klavye girişini anlık dondurabiliyordu.)
 /// </summary>
 internal static class DeviceBattery
 {
@@ -35,18 +38,29 @@ internal static class DeviceBattery
 
     private static readonly object ReadLock = new(); // aynı anda iki okuma cihaza karışık soru göndermesin
 
-    public static List<DeviceBatteryInfo> ReadAll(CancellationToken ct)
+    /// <summary>Tam okumada öğrenilenler; hafif okuma sadece bunları sorar.</summary>
+    private static readonly Dictionary<ushort, byte> KnownRazerTid = new();          // PID → çalışan işlem kimliği
+    private static readonly HashSet<(ushort, ushort)> KnownHidBattery = new();       // pil veren (VID, PID)
+
+    /// <param name="background">true: hafif okuma (cihaza deneme sorusu yok). Pencere açıkken false.</param>
+    public static List<DeviceBatteryInfo> ReadAll(CancellationToken ct, bool background = false)
     {
-        lock (ReadLock) return ReadAllCore(ct);
+        // Arka plan okuması, pencerenin okumasını beklemez: kilit alınamazsa bu turu atla.
+        if (background)
+        {
+            if (!Monitor.TryEnter(ReadLock)) return new();
+            try { return ReadAllCore(ct, true); } finally { Monitor.Exit(ReadLock); }
+        }
+        lock (ReadLock) return ReadAllCore(ct, false);
     }
 
-    private static List<DeviceBatteryInfo> ReadAllCore(CancellationToken ct)
+    private static List<DeviceBatteryInfo> ReadAllCore(CancellationToken ct, bool light)
     {
         var list = new List<DeviceBatteryInfo>();
-        try { list.AddRange(ReadRazer(ct)); } catch { }
+        try { list.AddRange(ReadRazer(ct, light)); } catch { }
         try { list.AddRange(ReadBluetooth()); } catch { }
-        try { list.AddRange(ReadBleBattery(ct)); } catch { }
-        try { list.AddRange(ReadStandardHid(ct)); } catch { }
+        try { list.AddRange(ReadBleBattery(ct, light)); } catch { }
+        try { list.AddRange(ReadStandardHid(ct, light)); } catch { }
         return list
             .GroupBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderByDescending(d => d.Percent.HasValue).First()) // aynı cihaz birden çok yoldan görünürse okunabileni al
@@ -58,7 +72,7 @@ internal static class DeviceBattery
 
     private sealed record HidPath(string Path, ushort Pid, string Product, int FeatureLen);
 
-    private static IEnumerable<DeviceBatteryInfo> ReadRazer(CancellationToken ct)
+    private static IEnumerable<DeviceBatteryInfo> ReadRazer(CancellationToken ct, bool light)
     {
         var byPid = EnumerateHid(RazerVid).GroupBy(h => h.Pid);
         foreach (var dev in byPid)
@@ -77,7 +91,7 @@ internal static class DeviceBattery
                 foreach (var p in dev.Where(d => d.FeatureLen == 64))
                 {
                     supported = true;
-                    result = QueryHeadset(p.Path);
+                    result = QueryHeadset(p.Path, light);
                     if (result.pct.HasValue) break;
                 }
             }
@@ -86,11 +100,12 @@ internal static class DeviceBattery
                 foreach (var p in dev.Where(d => d.FeatureLen == 91))
                 {
                     supported = true;
-                    result = QueryMouseKeyboard(p.Path);
+                    result = QueryMouseKeyboard(p.Path, dev.Key, light);
                     if (result.pct.HasValue) break;
                 }
             }
             if (!supported) continue; // pil bilgisi olmayan (kablolu) bir Razer ürünü: gösterme
+            if (light && result.pct is null) continue; // hafif okumada okunamayanı listeye koyma
 
             yield return new DeviceBatteryInfo(name, kind, result.pct is double v ? (int)Math.Round(v) : null, result.charging,
                 result.charging ? L.T("Kabloyla şarj oluyor", "Charging over cable") : L.T("Razer kablosuz alıcı", "Razer wireless receiver"),
@@ -98,17 +113,22 @@ internal static class DeviceBattery
         }
     }
 
-    private static (double?, bool) QueryMouseKeyboard(string path)
+    private static (double?, bool) QueryMouseKeyboard(string path, ushort pid, bool light)
     {
         // Fare/klavye arayüzünü Windows özel kullanır; erişim hakkı istemeden açılan bağlantı
         // yine de özellik raporu gönderebilir.
         using var h = Open(path);
         if (h.IsInvalid) return (null, false);
-        foreach (var tid in TransactionIds)
+        // Hafif okumada tek kimlik (bilinen ya da en yaygını), tek deneme.
+        var tids = light ? new[] { KnownRazerTid.TryGetValue(pid, out var k) ? k : TransactionIds[0] }
+                 : KnownRazerTid.TryGetValue(pid, out var known) ? TransactionIds.Prepend(known).Distinct().ToArray() : TransactionIds;
+        int attempts = light ? 1 : 3;
+        foreach (var tid in tids)
         {
-            var bat = RazerQuery90(h, tid, 0x07, 0x80);
+            var bat = RazerQuery90(h, tid, 0x07, 0x80, attempts);
             if (bat is null) continue;
-            var chg = RazerQuery90(h, tid, 0x07, 0x84);
+            KnownRazerTid[pid] = tid;
+            var chg = RazerQuery90(h, tid, 0x07, 0x84, attempts);
             double pct = bat[9] / 255.0 * 100; // hassas değer (0,4 puan adım); tahmin için yuvarlanmaz
             return (pct, chg is not null && chg[9] == 1);
         }
@@ -116,7 +136,7 @@ internal static class DeviceBattery
     }
 
     /// <summary>90 baytlık Razer raporu (+1 bayt rapor kimliği 0). Sadece GET komutları.</summary>
-    private static byte[]? RazerQuery90(SafeFileHandle h, byte tid, byte cls, byte id)
+    private static byte[]? RazerQuery90(SafeFileHandle h, byte tid, byte cls, byte id, int attempts)
     {
         var req = new byte[91];
         req[2] = tid; req[6] = 0x02; req[7] = cls; req[8] = id;
@@ -124,7 +144,7 @@ internal static class DeviceBattery
         for (int k = 3; k < 89; k++) crc ^= req[k];
         req[89] = crc;
 
-        for (int attempt = 0; attempt < 3; attempt++)
+        for (int attempt = 0; attempt < attempts; attempt++)
         {
             if (!HidD_SetFeature(h, req, req.Length)) return null;
             Thread.Sleep(60);
@@ -140,20 +160,21 @@ internal static class DeviceBattery
 
     private static byte _headsetTid = 1;
 
-    private static (double?, bool) QueryHeadset(string path)
+    private static (double?, bool) QueryHeadset(string path, bool light)
     {
         using var h = Open(path);
         if (h.IsInvalid) return (null, false);
-        var bat = RazerQuery64(h, 0x07, 0x80);
+        int attempts = light ? 1 : 4;
+        var bat = RazerQuery64(h, 0x07, 0x80, attempts);
         if (bat is null || bat[10] > 100) return (null, false);      // >100: kulaklık alıcıya bağlı değil
-        var chg = RazerQuery64(h, 0x07, 0x84);
+        var chg = RazerQuery64(h, 0x07, 0x84, attempts);
         return ((double)bat[10], chg is not null && chg[10] == 1);
     }
 
     /// <summary>64 baytlık kulaklık raporu: [0]=0x07, [2]=işlem no, [6]=arg sayısı, [7]=sınıf, [8]=komut, [62]=XOR(3..60).</summary>
-    private static byte[]? RazerQuery64(SafeFileHandle h, byte cls, byte id)
+    private static byte[]? RazerQuery64(SafeFileHandle h, byte cls, byte id, int attempts)
     {
-        for (int attempt = 0; attempt < 4; attempt++)
+        for (int attempt = 0; attempt < attempts; attempt++)
         {
             byte tid = _headsetTid++;
             var req = new byte[64];
@@ -256,7 +277,7 @@ internal static class DeviceBattery
     private const int HidpSuccess = 0x00110000;
     private const int ValueCapsSize = 72; // HIDP_VALUE_CAPS
 
-    private static IEnumerable<DeviceBatteryInfo> ReadStandardHid(CancellationToken ct)
+    private static IEnumerable<DeviceBatteryInfo> ReadStandardHid(CancellationToken ct, bool light)
     {
         var found = new List<DeviceBatteryInfo>();
         var seen = new HashSet<(ushort, ushort)>();
@@ -269,6 +290,7 @@ internal static class DeviceBattery
             if (!HidD_GetAttributes(h, ref attr)) continue;
             if (attr.VendorID is 0 or RazerVid) continue;              // Razer kendi protokolüyle okunuyor
             if (seen.Contains((attr.VendorID, attr.ProductID))) continue; // aynı cihazın başka arayüzü
+            if (light && !KnownHidBattery.Contains((attr.VendorID, attr.ProductID))) continue; // arka planda sadece bilinenler
             if (!HidD_GetPreparsedData(h, out IntPtr pp)) continue;
             int? pct = null;
             try
@@ -282,6 +304,7 @@ internal static class DeviceBattery
             if (pct is null) continue;
 
             seen.Add((attr.VendorID, attr.ProductID));
+            KnownHidBattery.Add((attr.VendorID, attr.ProductID));
             string name = ProductString(h);
             if (name.Length == 0)
             {
@@ -346,7 +369,7 @@ internal static class DeviceBattery
     private const int GattCharSize = 36; // BTH_LE_GATT_CHARACTERISTIC
     private const uint DnDeviceDisconnected = 0x02000000;
 
-    private static IEnumerable<DeviceBatteryInfo> ReadBleBattery(CancellationToken ct)
+    private static IEnumerable<DeviceBatteryInfo> ReadBleBattery(CancellationToken ct, bool light)
     {
         var found = new List<DeviceBatteryInfo>();
         var nameKey = new DEVPROPKEY { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 }; // FriendlyName
@@ -358,14 +381,15 @@ internal static class DeviceBattery
             if (CM_Get_Parent(out uint parent, devInst, 0) != 0) continue;
             string name = NodeString(parent, ref nameKey) ?? NodeString(parent, ref descKey) ?? L.T("Bluetooth cihazı", "Bluetooth device");
             bool connected = CM_Get_DevNode_Status(out uint status, out _, parent, 0) != 0 || (status & DnDeviceDisconnected) == 0;
-            int? pct = connected ? ReadGattBattery(path) : null;
+            int? pct = connected ? ReadGattBattery(path, light) : null;
+            if (light && pct is null) continue;
             found.Add(new DeviceBatteryInfo(name, GuessKind(name), pct, false, "Bluetooth LE",
                 pct is null ? L.T("Bağlı değil ya da uykuda.", "Not connected or asleep.") : null, pct));
         }
         return found;
     }
 
-    private static int? ReadGattBattery(string path)
+    private static int? ReadGattBattery(string path, bool light)
     {
         using var h = CreateFile(path, 0x80000000 /* GENERIC_READ */, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
         if (h.IsInvalid) return null;
@@ -379,8 +403,9 @@ internal static class DeviceBattery
             bool isShort = c[4] != 0;
             bool isLevel = isShort ? BitConverter.ToUInt16(c, 8) == 0x2A19 : new Guid(c.AsSpan(8, 16)) == BatteryLevelGuid;
             if (!isLevel || c[29] == 0 /* IsReadable */) continue;
-            // Önce cihazdan taze değer; olmazsa Windows'un son bildiği değer.
-            foreach (uint flags in new uint[] { 0x4 /* FORCE_READ_FROM_DEVICE */, 0 })
+            // Tam okuma: önce cihazdan taze değer, olmazsa Windows'un son bildiği. Hafif: sadece son bilinen.
+            var flagList = light ? new uint[] { 0x8 /* FORCE_READ_FROM_CACHE */ } : new uint[] { 0x4 /* FORCE_READ_FROM_DEVICE */, 0 };
+            foreach (uint flags in flagList)
             {
                 var val = new byte[64]; // BTH_LE_GATT_CHARACTERISTIC_VALUE: ULONG DataSize + Data
                 if (BluetoothGATTGetCharacteristicValue(h, c, (uint)val.Length, val, out _, flags) != 0) continue;

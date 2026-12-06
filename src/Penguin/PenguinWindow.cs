@@ -75,12 +75,13 @@ internal sealed class PenguinWindow : Form
 
         _brain = new PenguinBrain(this);
 
-        // Pil geçmişi: 30 dakikada bir sessizce kaydet (kalan süre tahmini için). Bir sorgu ~birkaç ms.
+        // Pil geçmişi: 30 dakikada bir sessizce kaydet (kalan süre tahmini için). Hafif okuma:
+        // cihaza deneme sorusu gitmez (art arda sorular fare/klavyeyi anlık donduruyordu).
         _batteryLog.Tick += (_, _) => Task.Run(() =>
         {
             try
             {
-                var devices = Features.DeviceBattery.ReadAll(CancellationToken.None);
+                var devices = Features.DeviceBattery.ReadAll(CancellationToken.None, background: true);
                 Features.BatteryHistory.Record(devices);
                 // Düşük pil: %15 altına inen ve şarjda olmayan cihaz için BİR KEZ söyle (şarj edilene kadar tekrar yok).
                 foreach (var d in devices)
