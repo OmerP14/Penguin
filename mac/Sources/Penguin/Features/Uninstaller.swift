@@ -3,7 +3,7 @@ import AppKit
 /// Program kaldır (Aşama M7b).
 ///
 /// Mac'te bir uygulamayı kaldırmak = `.app` paketini Çöp Sepeti'ne taşımak (geri alınabilir).
-/// Sonra Temizlik açılır ve o uygulamanın ~/Library'de bıraktıkları 🟢 olarak gösterilir.
+/// Hemen ardından o uygulamanın ~/Library'de bıraktıkları da (aynı onayla) Çöp'e taşınır.
 ///
 /// Güvenlik:
 ///  • Sadece /Applications ve ~/Applications'ın içindeki (ya da bir alt klasöründeki) `.app` paketleri.
@@ -152,6 +152,29 @@ enum Uninstaller {
     // ───────────── Çöp'e taşıma ─────────────
 
     enum Outcome { case trashed, cancelled, failed(String) }
+
+    struct LeftoverResult {
+        var trashed = 0
+        var freed: Int64 = 0
+        /// Tam Disk Erişimi olmadığı için dokunulamayanlar.
+        var locked = 0
+        var skipped = 0
+    }
+
+    /// Kaldırılan uygulamanın artıkları: tarar, sadece ona ait olanları Çöp'e taşır.
+    static func cleanLeftovers(_ removed: LeftoverScanner.RemovedApp) -> LeftoverResult {
+        let items = LeftoverScanner.scan(justRemoved: removed).filter(\.fromRemovedApp)
+        var r = LeftoverResult()
+        r.locked = items.filter(\.locked).reduce(0) { $0 + $1.paths.count }
+        let todo = items.filter { !$0.locked }
+        guard !todo.isEmpty else { return r }
+        let c = Cleaner.clean(todo)
+        r.trashed = c.trashed
+        r.freed = c.freed
+        r.locked += c.permissionDenied
+        r.skipped = c.skipped.count - c.permissionDenied
+        return r
+    }
 
     static func moveToTrash(_ e: AppEntry) -> Outcome {
         if let why = validate(e.path) { return .failed(why) }

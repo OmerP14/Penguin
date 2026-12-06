@@ -212,20 +212,9 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
 
     @objc private func rescan() { startScan() }
 
-    /// Program kaldırdıktan sonra: o uygulamanın artıklarını öne çıkararak yeniden tara.
-    func showAfterUninstall(_ removed: LeftoverScanner.RemovedApp) {
-        justRemoved = removed
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
-        startScan()   // süren tarama varsa nesil numarası onu geçersiz kılar
-    }
-
-    private var justRemoved: LeftoverScanner.RemovedApp?
-
     private func startScan() {
         generation += 1
         let gen = generation
-        let removed = justRemoved
         scanning = true
         groups = []
         outline.reloadData()
@@ -247,7 +236,7 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
 
         let started = Date()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let items = LeftoverScanner.scan(justRemoved: removed) { self == nil || self?.generation != gen }
+            let items = LeftoverScanner.scan { self == nil || self?.generation != gen }
             DispatchQueue.main.async {
                 guard let self, gen == self.generation else { return }
                 self.finishScan(items, ms: Int(Date().timeIntervalSince(started) * 1000))

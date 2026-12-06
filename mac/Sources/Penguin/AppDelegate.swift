@@ -109,16 +109,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         devicesWindow?.show()
     }
 
-    /// Tek program kaldır penceresi; kaldırma bitince Temizlik o uygulamanın artıklarıyla açılır.
+    /// Tek program kaldır penceresi (uygulamayı ve artıklarını birlikte Çöp'e taşır).
     private func openUninstall() {
         if uninstallWindow == nil {
             let w = UninstallWindow(sprites: window.sprites)
             w.onWorking = { [unowned self] busy in brain.setWorking(busy) }
             w.onClose = { [unowned self] in DispatchQueue.main.async { self.uninstallWindow = nil } }
-            w.onUninstalled = { [unowned self] removed in
-                openCleaner()
-                cleanerWindow?.showAfterUninstall(removed)
-            }
             uninstallWindow = w
         }
         uninstallWindow?.show()

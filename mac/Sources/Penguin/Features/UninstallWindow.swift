@@ -4,8 +4,6 @@ import AppKit
 final class UninstallWindow: NSWindowController, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     var onWorking: ((Bool) -> Void)?
     var onClose: (() -> Void)?
-    /// Kaldırma bitti: Temizlik o uygulamanın artıklarıyla açılsın.
-    var onUninstalled: ((LeftoverScanner.RemovedApp) -> Void)?
 
     private let sprites: Sprites
     private let search = NSSearchField()
@@ -234,8 +232,8 @@ final class UninstallWindow: NSWindowController, NSWindowDelegate, NSTableViewDa
         guard let e = selectedEntry, !busy, waitTimer == nil, let window else { return }
         let alert = NSAlert()
         alert.messageText = L.t("\(e.name) kaldırılsın mı?", "Uninstall \(e.name)?")
-        var lines = [L.t("Uygulama Çöp Sepeti'ne taşınır (geri alınabilir). Sonra geride bıraktığı dosyaları tararım; neyin silineceğini yine sen onaylarsın.",
-                         "The app goes to the Trash (you can undo). Then I scan what it left behind; you still approve what gets deleted.")]
+        var lines = [L.t("Uygulama ve ona ait ayar, önbellek ve veri dosyaları Çöp Sepeti'ne taşınır (Çöp'ten geri alınabilir). Senin projelerine ve belgelerine dokunmam.",
+                         "The app and its settings, caches and data go to the Trash (you can restore them from there). Your projects and documents aren't touched.")]
         if !Uninstaller.runningInstances(e.path).isEmpty {
             lines.append(L.t("⚠︎ Şu an açık: önce kapanmasını isteyeceğim.", "⚠︎ It's running: I'll ask it to quit first."))
         }
@@ -287,12 +285,30 @@ final class UninstallWindow: NSWindowController, NSWindowDelegate, NSTableViewDa
         }
     }
 
+    /// Uygulama Çöp'te: şimdi ona ait artıklar da (aynı onayla) Çöp'e.
     private func finished(_ e: Uninstaller.AppEntry) {
         all.removeAll { $0.path == e.path }
         applyFilter()
-        status.stringValue = L.t("✅ \(e.name) Çöp Sepeti'ne taşındı. Artıklarına bakıyorum…",
-                                 "✅ \(e.name) moved to the Trash. Checking its leftovers…")
-        onUninstalled?(e.removed)
+        setBusy(true, L.t("\(e.name) Çöp Sepeti'nde. Geride bıraktıklarını topluyorum…",
+                          "\(e.name) is in the Trash. Collecting what it left behind…"))
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let r = Uninstaller.cleanLeftovers(e.removed)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                var text = r.trashed > 0
+                    ? L.t("✅ \(e.name) ve \(r.trashed) artığı (\(Fmt.size(r.freed))) Çöp Sepeti'ne taşındı.",
+                          "✅ \(e.name) and \(r.trashed) leftovers (\(Fmt.size(r.freed))) moved to the Trash.")
+                    : L.t("✅ \(e.name) Çöp Sepeti'ne taşındı; geride bir şey bırakmamış.",
+                          "✅ \(e.name) moved to the Trash; it left nothing behind.")
+                if r.locked > 0 {
+                    text += L.t(" \(r.locked) öğe için Tam Disk Erişimi gerekiyor.", " \(r.locked) items need Full Disk Access.")
+                }
+                if r.skipped > 0 {
+                    text += L.t(" \(r.skipped) öğe güvenlik için atlandı (log'da).", " \(r.skipped) items skipped for safety (see log).")
+                }
+                self.setBusy(false, text)
+            }
+        }
     }
 
     /// Üreticinin kaldırıcısı açılır; uygulama paketi yerinden kalkana kadar 2 sn'de bir bakılır (en fazla 20 dk).
@@ -327,7 +343,7 @@ final class UninstallWindow: NSWindowController, NSWindowDelegate, NSTableViewDa
     private func setBusy(_ b: Bool, _ text: String) {
         busy = b
         onWorking?(b)
-        if !text.isEmpty || !b { status.stringValue = text }
+        status.stringValue = text
         updateButtons()
     }
 

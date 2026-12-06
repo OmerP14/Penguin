@@ -18,6 +18,8 @@ final class CleanItem {
     let hint: String
     /// macOS koruması: Tam Disk Erişimi olmadan silinemez (işaretsiz gelir, 🔒 gösterilir).
     var locked = false
+    /// Program kaldır'da az önce kaldırılan uygulamaya ait (kaldırmayla birlikte otomatik Çöp'e gider).
+    var fromRemovedApp = false
 
     init(title: String, detail: String, paths: [String], group: Group, kind: Kind, checked: Bool, hint: String = "") {
         self.title = title
@@ -80,8 +82,9 @@ enum LeftoverScanner {
     // ───────────── Tarama ─────────────
 
     /// Penguin'in az önce kaldırdığı uygulama. Onun artıkları yeni değişmiş olsa da (hatta aynı
-    /// üreticinin başka bir uygulaması yüklü olsa da) 🟢 ve işaretli gelir: kullanıcı kaldırmayı kendisi seçti.
-    /// Her şey yine Çöp Sepeti'ne gider (geri alınabilir); proje içeren öğeler yine listeye girmez.
+    /// üreticinin başka bir uygulaması yüklü olsa da) 🟢 ve `fromRemovedApp` işaretli gelir: kullanıcı
+    /// kaldırmayı kendisi onayladı, Program kaldır bunları uygulamayla birlikte Çöp'e taşır.
+    /// Proje içeren öğeler yine listeye girmez; silmeden önce Cleaner her yolu yeniden doğrular.
     struct RemovedApp {
         let bundleId: String          // küçük harf
         let names: Set<String>        // normalleştirilmiş ad / çalıştırılabilir adı (≥3 harf)
@@ -213,9 +216,10 @@ enum LeftoverScanner {
 
             // Az önce kaldırılan uygulamanın artıkları: 🟢 ve işaretli.
             if item.detail == "removed" {
-                result.append(CleanItem(title: item.title, detail: placesSummary(item.paths), paths: item.paths,
-                                        group: .sure, kind: .trash, checked: true, hint: item.hint)
-                                .with(size: size, newest: newest))
+                let r = CleanItem(title: item.title, detail: placesSummary(item.paths), paths: item.paths,
+                                  group: .sure, kind: .trash, checked: true, hint: item.hint).with(size: size, newest: newest)
+                r.fromRemovedApp = true
+                result.append(r)
                 continue
             }
 
