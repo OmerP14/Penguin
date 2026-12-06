@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var window: PenguinWindow!
@@ -81,8 +82,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func openSettings() {
         if settingsWindow == nil {
-            let w = SettingsWindow(sprites: window.sprites, settings: settings)
+            let w = SettingsWindow(settings: settings)
             w.onChange = { [unowned self] new in apply(new) }
+            w.onUninstallPenguin = { [unowned self] in uninstallPenguin() }
             w.onClose = { [unowned self] in DispatchQueue.main.async { self.settingsWindow = nil } }
             settingsWindow = w
         }
@@ -108,6 +110,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !s.speechBubbles { bubble?.dismiss() }
         if s.rememberPosition { savePosition() }
         updateVisibility()
+    }
+
+    /// Penguin'in kendi izleri Çöp'e: uygulama, ayar/log klasörü ve macOS'un onun adına tuttukları.
+    /// Sadece Penguin'in kimliğiyle adlandırılmış, sembolik bağlantı olmayan yollar.
+    private func uninstallPenguin() {
+        try? SMAppService.mainApp.unregister()
+        let fm = FileManager.default
+        let id = "io.github.omerp14.penguin"
+        let lib = SafetyGuard.library
+        var paths = [Log.directory, lib + "/Caches/" + id, lib + "/HTTPStorages/" + id,
+                     lib + "/Preferences/" + id + ".plist", lib + "/Saved Application State/" + id + ".savedState"]
+        let app = Bundle.main.bundlePath
+        if app.hasSuffix(".app"), Bundle.main.bundleIdentifier == id { paths.append(app) }
+        for p in paths where SafetyGuard.cleanPath(p) == p && fm.fileExists(atPath: p) && !SafetyGuard.hasSymlink(p) {
+            try? fm.trashItem(at: URL(fileURLWithPath: p), resultingItemURL: nil)
+        }
+        NSApp.terminate(nil)
     }
 
     private func savePosition() {
