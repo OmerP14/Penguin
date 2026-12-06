@@ -60,13 +60,20 @@ enum SafetyGuard {
         path.hasPrefix(library + "/Containers/") || path.hasPrefix(library + "/Group Containers/")
     }
 
-    /// Penguin'in Tam Disk Erişimi var mı? Sadece korumalı bir sistem dosyası okunmak üzere açılıp
-    /// hemen kapatılır (içi okunmaz).
+    /// Penguin'in Tam Disk Erişimi var mı? Sadece Tam Disk Erişimi olan uygulamaların açabildiği bir
+    /// dosya okunmak üzere açılıp hemen kapatılır (içi okunmaz). Sistem geneli TCC veritabanı her
+    /// macOS'ta bulunur; olmazsa Safari yer imleri yedektir. Hiçbiri yoksa kilit gösterilmez
+    /// (gerçek bir izin sorunu olursa temizlik sonrası "atladım" penceresi söyler).
     static func hasFullDiskAccess() -> Bool {
-        let probe = FileManager.default.homeDirectoryForCurrentUser.path + "/Library/Application Support/com.apple.TCC/TCC.db"
-        let fd = open(probe, O_RDONLY)
-        if fd >= 0 { close(fd); return true }
-        return false
+        let probes = ["/Library/Application Support/com.apple.TCC/TCC.db",
+                      FileManager.default.homeDirectoryForCurrentUser.path + "/Library/Safari/Bookmarks.plist"]
+        var anyExists = false
+        for probe in probes where FileManager.default.fileExists(atPath: probe) {
+            anyExists = true
+            let fd = open(probe, O_RDONLY)
+            if fd >= 0 { close(fd); return true }
+        }
+        return !anyExists
     }
 
     static func isUUID(_ s: String) -> Bool {
