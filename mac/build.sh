@@ -36,6 +36,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Ad-hoc imza (Apple Silicon'da çalıştırmak için gerekli).
-codesign --force --sign - "$APP" >/dev/null
+# İmza: bu Mac'te bir "Apple Development" sertifikası varsa onunla imzalanır. İmza her derlemede
+# aynı kaldığı için macOS'un verdiğin izinleri (Tam Disk Erişimi, klasör erişimi) unutmaz.
+# Sertifika yoksa geçici (ad-hoc) imza: çalışır ama izinler her derlemede yeniden sorulur.
+IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 'Apple Development' | awk '{print $2}')"
+if [[ -n "$IDENTITY" ]]; then
+    codesign --force --sign "$IDENTITY" "$APP" >/dev/null
+    echo "İmza: Apple Development (kalıcı)"
+else
+    codesign --force --sign - "$APP" >/dev/null
+    echo "İmza: geçici (ad-hoc) — izinler her derlemede sıfırlanır"
+fi
 echo "Hazır: $(pwd)/$APP"

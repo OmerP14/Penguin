@@ -2,8 +2,9 @@ import Foundation
 
 /// Temizlik güvenlik kuralları (PLAN.md bölüm 5 ve 10.3). Tarama da silme de buradan geçer.
 enum SafetyGuard {
-    static let home = FileManager.default.homeDirectoryForCurrentUser.path
-    static let library = home + "/Library"
+    /// Kullanıcının ev klasörü. Uygulama bunu değiştirmez; güvenlik testleri sahte bir ev klasörüne yönlendirir.
+    static var home = FileManager.default.homeDirectoryForCurrentUser.path
+    static var library: String { home + "/Library" }
 
     /// Penguin'in kendi kimliği ve klasörü — asla aday olmaz.
     static let ownIds: Set<String> = ["io.github.omerp14.penguin", "penguin"]
@@ -46,15 +47,37 @@ enum SafetyGuard {
             || protectedNames.contains(InstalledApps.normalize(base))
     }
 
+    /// Öğe bu kullanıcıya mı ait? (root'un oluşturduğu klasörler yönetici izni olmadan silinemez;
+    /// Penguin yönetici olarak çalışmadığı için bunlar hiç listelenmez.)
+    static func isOwnedByUser(_ path: String) -> Bool {
+        var st = stat()
+        guard lstat(path, &st) == 0 else { return false }
+        return st.st_uid == getuid()
+    }
+
+    /// macOS'un "uygulama verileri" korumasındaki yerler: Tam Disk Erişimi olmadan silinemez.
+    static func needsFullDiskAccess(_ path: String) -> Bool {
+        path.hasPrefix(library + "/Containers/") || path.hasPrefix(library + "/Group Containers/")
+    }
+
+    /// Penguin'in Tam Disk Erişimi var mı? Sadece korumalı bir sistem dosyası okunmak üzere açılıp
+    /// hemen kapatılır (içi okunmaz).
+    static func hasFullDiskAccess() -> Bool {
+        let probe = FileManager.default.homeDirectoryForCurrentUser.path + "/Library/Application Support/com.apple.TCC/TCC.db"
+        let fd = open(probe, O_RDONLY)
+        if fd >= 0 { close(fd); return true }
+        return false
+    }
+
     static func isUUID(_ s: String) -> Bool {
         UUID(uuidString: s) != nil
     }
 
     /// Kullanıcının kendi dosyaları — bunların altı asla taranmaz/silinmez.
-    static let userFolders: [String] = ["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music", "Public",
+    static var userFolders: [String] { ["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music", "Public",
                                         "Library/Mobile Documents", "Library/CloudStorage", "Library/Mail",
                                         "Library/Messages", "Library/Photos", "Library/Keychains",
-                                        "Library/Application Support/MobileSync"].map { home + "/" + $0 }
+                                        "Library/Application Support/MobileSync"].map { home + "/" + $0 } }
 
     /// Proje işaretleri: bu adlardan biri bir klasörün içinde bulunursa o klasör silinmez.
     static let projectMarkers: Set<String> = [
@@ -80,11 +103,21 @@ enum SafetyGuard {
         return false
     }
 
+    /// Yolu olduğu gibi kabul eder ya da reddeder (nil). `standardizingPath` KULLANILMAZ: yolu sessizce
+    /// değiştirir (ör. baştaki /private'ı siler). Bunun yerine şüpheli her yol reddedilir:
+    /// göreli yol, ".", "..", boş parça ("//"). Sondaki "/" atılır.
+    static func cleanPath(_ raw: String) -> String? {
+        guard raw.hasPrefix("/"), raw.count > 1 else { return nil }
+        let trimmed = raw.hasSuffix("/") ? String(raw.dropLast()) : raw
+        let parts = trimmed.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
+        for part in parts where part.isEmpty || part == "." || part == ".." { return nil }
+        return trimmed
+    }
+
     /// Asla silinemeyecek temel yollar (boş, kök, ev, Library, tarama kökleri, kullanıcı klasörleri…).
     static func isForbiddenPath(_ path: String, scanRoots: [String]) -> Bool {
-        let p = (path as NSString).standardizingPath
-        if p.isEmpty || p == "/" || !p.hasPrefix("/") { return true }
-        if p == home || p == library || p == home + "/" { return true }
+        guard let p = cleanPath(path) else { return true }
+        if p == home || p == library { return true }
         if scanRoots.contains(p) { return true }
         if !p.hasPrefix(home + "/") { return true }      // şimdilik sadece kullanıcının kendi klasörü
         for u in userFolders where p == u || p.hasPrefix(u + "/") { return true }

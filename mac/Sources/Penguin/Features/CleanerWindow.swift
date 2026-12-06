@@ -1,7 +1,7 @@
 import AppKit
 
 /// "Temizlik" penceresi: kaldırılmış uygulamaların artıklarını ve gereksiz önbellekleri gösterir.
-/// Aşama M5a: SADECE gösterir; silme M5b'de gelir.
+/// Sen onaylamadan hiçbir şey silinmez; onaydan sonra her yol Cleaner'da baştan doğrulanır.
 /// Liste: grup → kalem → kalemin yolları. Grup ve kalemlerde onay kutusu; çift tık → Finder'da göster.
 final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate {
     private let sprites: Sprites
@@ -33,6 +33,11 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
     private let busyPenguin: SpriteView
     private let busyTitle = NSTextField(labelWithString: "")
     private var busyTimer: Timer?
+    private let banner = NSStackView()
+    private var scrollTopToHeader: NSLayoutConstraint!
+    private var scrollTopToBanner: NSLayoutConstraint!
+
+    static let fullDiskSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
 
     init(sprites: Sprites) {
         self.sprites = sprites
@@ -115,8 +120,6 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
         summary.font = .systemFont(ofSize: 13, weight: .semibold)
         note.font = .systemFont(ofSize: 11)
         note.textColor = .secondaryLabelColor
-        note.stringValue = L.t("Silme bir sonraki aşamada gelecek; şimdilik sadece gösteriyorum.",
-                               "Deleting comes in the next step; for now I only show.")
 
         rescanButton.title = L.t("Yeniden tara", "Scan again")
         rescanButton.bezelStyle = .rounded
@@ -126,9 +129,32 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
         cleanButton.bezelStyle = .rounded
         cleanButton.keyEquivalent = ""
         cleanButton.isEnabled = false
-        cleanButton.toolTip = L.t("Aşama M5b'de", "Coming in step M5b")
+        cleanButton.target = self
+        cleanButton.action = #selector(cleanSelected)
 
-        for v in [header, scroll, busyView, summary, note, rescanButton, cleanButton] as [NSView] {
+        // Tam Disk Erişimi uyarısı (sadece gerektiğinde görünür)
+        banner.orientation = .horizontal
+        banner.spacing = 10
+        banner.alignment = .centerY
+        banner.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+        banner.wantsLayer = true
+        banner.layer?.cornerRadius = 8
+        banner.layer?.backgroundColor = NSColor.systemOrange.withAlphaComponent(0.15).cgColor
+        let lock = NSImageView(image: NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)!)
+        lock.contentTintColor = .systemOrange
+        let bannerText = NSTextField(wrappingLabelWithString: L.t(
+            "🔒 işaretli kalemleri macOS korur. Silebilmem için Sistem Ayarları › Gizlilik ve Güvenlik › Tam Disk Erişimi'nde Penguin'i aç, sonra Yeniden tara'ya bas.",
+            "macOS protects the 🔒 items. To remove them, turn on Penguin in System Settings › Privacy & Security › Full Disk Access, then press Scan again."))
+        bannerText.font = .systemFont(ofSize: 12)
+        bannerText.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let bannerButton = NSButton(title: L.t("Ayarları aç", "Open Settings"), target: self, action: #selector(openFullDiskSettings))
+        bannerButton.bezelStyle = .rounded
+        banner.addArrangedSubview(lock)
+        banner.addArrangedSubview(bannerText)
+        banner.addArrangedSubview(bannerButton)
+        banner.isHidden = true
+
+        for v in [header, banner, scroll, busyView, summary, note, rescanButton, cleanButton] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(v)
         }
@@ -138,7 +164,9 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
             header.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
             header.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -m),
 
-            scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 12),
+            banner.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 10),
+            banner.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
+            banner.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 8),
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -8),
             scroll.bottomAnchor.constraint(equalTo: cleanButton.topAnchor, constant: -12),
@@ -158,6 +186,19 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
             note.trailingAnchor.constraint(lessThanOrEqualTo: rescanButton.leadingAnchor, constant: -12),
             summary.trailingAnchor.constraint(lessThanOrEqualTo: rescanButton.leadingAnchor, constant: -12),
         ])
+        scrollTopToHeader = scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 12)
+        scrollTopToBanner = scroll.topAnchor.constraint(equalTo: banner.bottomAnchor, constant: 8)
+        scrollTopToHeader.isActive = true
+    }
+
+    private func setBanner(_ visible: Bool) {
+        banner.isHidden = !visible
+        scrollTopToHeader.isActive = !visible
+        scrollTopToBanner.isActive = visible
+    }
+
+    @objc private func openFullDiskSettings() {
+        NSWorkspace.shared.open(CleanerWindow.fullDiskSettingsURL)
     }
 
     private func rowMenu() -> NSMenu {
@@ -182,6 +223,7 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
         busyTitle.stringValue = L.t("Tarıyorum…", "Scanning…")
         summary.stringValue = ""
         rescanButton.isEnabled = false
+        cleanButton.isEnabled = false
         onWorking?(true)
 
         // Penguen paytaklasın (sadece tarama sürerken).
@@ -222,11 +264,15 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
             busyPenguin.image = sprites.frame(.happy, 0)
             busyTitle.stringValue = L.t("Tertemiz! Temizlenecek bir şey bulamadım.", "Spotless! Nothing to clean.")
         }
+        setBanner(items.contains { $0.locked })
         outline.reloadData()
         // Gruplar kapalı gelir; isteyen açar (başlıkta toplam boyut ve onay kutusu görünür).
         updateSummary()
-        note.stringValue = L.t("Tarama \(ms) ms sürdü. Silme bir sonraki aşamada gelecek; şimdilik sadece gösteriyorum.",
-                               "Scan took \(ms) ms. Deleting comes in the next step; for now I only show.")
+        if note.stringValue.isEmpty || !lastResultShown {
+            note.stringValue = L.t("Tarama \(ms) ms sürdü. Program artıkları Çöp'e gider, geri alabilirsin.",
+                                   "Scan took \(ms) ms. App leftovers go to the Trash, you can undo.")
+        }
+        lastResultShown = false
     }
 
     private func updateSummary() {
@@ -236,6 +282,100 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
             ? L.t("Hiçbir şey seçilmedi.", "Nothing selected.")
             : L.t("\(selected.count) kalem seçili — \(Fmt.size(total)) yer açılacak",
                   "\(selected.count) items selected — \(Fmt.size(total)) will be freed")
+        cleanButton.isEnabled = !selected.isEmpty && !scanning
+    }
+
+    // ───────────── Temizlik ─────────────
+
+    private var lastResultShown = false
+
+    @objc private func cleanSelected() {
+        let selected = groups.flatMap { $0.items }.filter { $0.checked }
+        guard !selected.isEmpty, let window else { return }
+        let toTrash = selected.filter { $0.kind == .trash }
+        let toDelete = selected.filter { $0.kind == .contents }
+        let trashSize = toTrash.reduce(Int64(0)) { $0 + $1.size }
+        let deleteSize = toDelete.reduce(Int64(0)) { $0 + $1.size }
+
+        var lines: [String] = []
+        if !toTrash.isEmpty {
+            lines.append(L.t("🗑  Çöp Kutusu'na gidecek (geri alınabilir): \(toTrash.count) kalem, \(Fmt.size(trashSize))",
+                             "🗑  To the Trash (can be undone): \(toTrash.count) items, \(Fmt.size(trashSize))"))
+            lines += toTrash.prefix(8).map { "      • " + $0.title }
+            if toTrash.count > 8 { lines.append(L.t("      … ve \(toTrash.count - 8) tane daha", "      … and \(toTrash.count - 8) more")) }
+        }
+        if !toDelete.isEmpty {
+            if !lines.isEmpty { lines.append("") }
+            lines.append(L.t("⚠️  İçi KALICI silinecek (geri alınamaz, uygulamalar yeniden oluşturur): \(toDelete.count) kalem, \(Fmt.size(deleteSize))",
+                             "⚠️  Contents deleted PERMANENTLY (cannot undo, apps recreate them): \(toDelete.count) items, \(Fmt.size(deleteSize))"))
+            lines += toDelete.prefix(8).map { "      • " + $0.title }
+            if toDelete.count > 8 { lines.append(L.t("      … ve \(toDelete.count - 8) tane daha", "      … and \(toDelete.count - 8) more")) }
+        }
+
+        let alert = NSAlert()
+        alert.messageText = L.t("Temizleyeyim mi?", "Shall I clean up?")
+        alert.informativeText = lines.joined(separator: "\n")
+        alert.alertStyle = toDelete.isEmpty ? .informational : .warning
+        // Varsayılan düğme Vazgeç (Enter'a basınca hiçbir şey silinmez).
+        let cancel = alert.addButton(withTitle: L.t("Vazgeç", "Cancel"))
+        let ok = alert.addButton(withTitle: L.t("Temizle", "Clean"))
+        cancel.keyEquivalent = "\r"
+        ok.keyEquivalent = ""
+        ok.hasDestructiveAction = true
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard response == .alertSecondButtonReturn else { return }
+            self?.runClean(selected)
+        }
+    }
+
+    private func runClean(_ items: [CleanItem]) {
+        scanning = true
+        cleanButton.isEnabled = false
+        rescanButton.isEnabled = false
+        summary.stringValue = L.t("Temizliyorum…", "Cleaning…")
+        onWorking?(true)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = Cleaner.clean(items)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                onWorking?(false)
+                var text = L.t("✅ \(Fmt.size(result.freed)) yer açıldı: \(result.trashed) öğe Çöp'e gitti, \(result.deleted) öğe silindi.",
+                               "✅ Freed \(Fmt.size(result.freed)): \(result.trashed) items to Trash, \(result.deleted) deleted.")
+                if !result.skipped.isEmpty {
+                    text += L.t(" \(result.skipped.count) öğe atlandı (log.txt'de).", " \(result.skipped.count) skipped (see log.txt).")
+                }
+                note.stringValue = text
+                lastResultShown = true
+                if !result.skipped.isEmpty { showSkipped(result) }
+                startScan()
+            }
+        }
+    }
+
+    /// Atlananları sebebe göre toplu gösterir; izin sorunu varsa ayarlara götürür.
+    private func showSkipped(_ result: Cleaner.Result) {
+        guard let window else { return }
+        let denied = result.permissionDenied
+        let others = result.skipped.filter { $0.reason != L.t("macOS izin vermedi", "macOS denied permission") }
+        var lines: [String] = []
+        if denied > 0 {
+            lines.append(L.t("🔒 \(denied) öğeye macOS izin vermedi. Bunlar başka uygulamaların korunan verileri; silebilmem için Penguin'e Tam Disk Erişimi vermen gerekiyor.",
+                             "🔒 macOS denied access to \(denied) items. They are other apps' protected data; I need Full Disk Access to remove them."))
+        }
+        if !others.isEmpty {
+            if !lines.isEmpty { lines.append("") }
+            lines.append(L.t("Güvenlik için atladıklarım:", "Skipped for safety:"))
+            lines += others.prefix(6).map { "• " + ($0.path as NSString).lastPathComponent + " — " + $0.reason }
+            if others.count > 6 { lines.append(L.t("… ve \(others.count - 6) tane daha (log.txt'de)", "… and \(others.count - 6) more (in log.txt)")) }
+        }
+        let alert = NSAlert()
+        alert.messageText = L.t("Bazı öğeleri atladım", "I skipped some items")
+        alert.informativeText = lines.joined(separator: "\n")
+        alert.addButton(withTitle: L.t("Tamam", "OK"))
+        if denied > 0 { alert.addButton(withTitle: L.t("Ayarları aç", "Open Settings")) }
+        alert.beginSheetModal(for: window) { response in
+            if response == .alertSecondButtonReturn { NSWorkspace.shared.open(CleanerWindow.fullDiskSettingsURL) }
+        }
     }
 
     // ───────────── Onay kutuları ─────────────
@@ -249,8 +389,9 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
 
     @objc private func toggleGroup(_ sender: NSButton) {
         guard let g = outline.item(atRow: outline.row(for: sender)) as? GroupNode else { return }
-        let on = !g.items.allSatisfy { $0.checked }   // karışık/kapalı → hepsini aç; hepsi açık → kapat
-        g.items.forEach { $0.checked = on }
+        let usable = g.items.filter { !$0.locked }       // kilitli kalemler seçilemez
+        let on = !usable.allSatisfy { $0.checked }       // karışık/kapalı → hepsini aç; hepsi açık → kapat
+        usable.forEach { $0.checked = on }
         outline.reloadItem(g, reloadChildren: true)
         updateSummary()
     }
@@ -465,12 +606,14 @@ private final class ItemCell: NSTableCellView {
 
     func show(_ item: CleanItem, target: AnyObject, action: Selector) {
         check.state = item.checked ? .on : .off
+        check.isEnabled = !item.locked
         check.target = target
         check.action = action
+        title.textColor = item.locked ? .secondaryLabelColor : .labelColor
         icon.image = NSWorkspace.shared.icon(forFile: item.paths.first ?? "/")
         title.stringValue = item.title
         let count = item.paths.count > 1 ? L.t(" · \(item.paths.count) öğe", " · \(item.paths.count) items") : ""
-        detail.stringValue = item.detail + count
+        detail.stringValue = (item.locked ? "🔒 " : "") + item.detail + count
         size.stringValue = Fmt.size(item.size)
         age.stringValue = item.newest.map { L.t("değişti: ", "changed: ") + Fmt.age($0) } ?? ""
         toolTip = item.paths.joined(separator: "\n")

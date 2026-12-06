@@ -16,6 +16,8 @@ final class CleanItem {
     var checked: Bool
     /// Uygulamanın simgesini göstermek için (bilinen bundle id ya da ad).
     let hint: String
+    /// macOS koruması: Tam Disk Erişimi olmadan silinemez (işaretsiz gelir, 🔒 gösterilir).
+    var locked = false
 
     init(title: String, detail: String, paths: [String], group: Group, kind: Kind, checked: Bool, hint: String = "") {
         self.title = title
@@ -38,7 +40,7 @@ final class CleanItem {
 ///  🟡 Belki: sahipsiz ama yakın zamanda değişmiş. Varsayılan işaretsiz.
 /// İçinde proje olan, sembolik bağlantı olan ya da korunan adlı her şey listeden çıkar.
 enum LeftoverScanner {
-    static let library = SafetyGuard.library
+    static var library: String { SafetyGuard.library }
 
     /// Taranan yerler ve düz adlara (Unity, Focusrite…) bakılıp bakılmayacağı.
     /// Düz adlı öğeler Ayarlar/Containers gibi yerlerde çoğunlukla macOS servisleridir → sadece kimlikli adlar.
@@ -200,6 +202,13 @@ enum LeftoverScanner {
             item.detail = placesSummary(item.paths)
             result.append(item)
         }
+        // Tam Disk Erişimi yoksa korumalı yerlerdeki kalemler kilitli ve işaretsiz gelir.
+        if !SafetyGuard.hasFullDiskAccess() {
+            for item in result where item.paths.contains(where: SafetyGuard.needsFullDiskAccess) {
+                item.locked = true
+                item.checked = false
+            }
+        }
         // Önbelleklerde 1 MB altını gösterme (kalabalık olmasın)
         return result.filter { !($0.group == .caches && $0.kind == .contents && $0.size < 1_000_000 && $0.paths.first != crash) }
             .sorted { ($0.group.rawValue, -$0.size) < ($1.group.rawValue, -$1.size) }
@@ -221,6 +230,7 @@ enum LeftoverScanner {
     /// Aday olabilir mi: yasak yol değil, sembolik bağlantı içermiyor.
     static func isCandidatePath(_ path: String) -> Bool {
         !SafetyGuard.isForbiddenPath(path, scanRoots: rootPaths) && !SafetyGuard.hasSymlink(path)
+            && SafetyGuard.isOwnedByUser(path)
     }
 
     private static func isDirectory(_ path: String) -> Bool {
