@@ -20,6 +20,12 @@ struct Settings: Codable {
     var alwaysOnTop = true
     /// Tam ekran video / oyunlarda gizlen ve tamamen dur.
     var hideInFullscreen = true
+    /// Şarj süresi / kalan kullanım tahmini (30 dakikada bir hafif pil okuması).
+    var batteryEstimates = true
+    /// Fareyle seçilen metni otomatik panoya al.
+    var copyOnSelect = false
+    /// Yeni ekran görüntülerini otomatik panoya al.
+    var copyScreenshots = false
 
     init() {}
 
@@ -35,6 +41,9 @@ struct Settings: Codable {
         positionY = (try? c.decodeIfPresent(Double.self, forKey: .positionY)) ?? nil
         alwaysOnTop = (try? c.decodeIfPresent(Bool.self, forKey: .alwaysOnTop)) ?? nil ?? d.alwaysOnTop
         hideInFullscreen = (try? c.decodeIfPresent(Bool.self, forKey: .hideInFullscreen)) ?? nil ?? d.hideInFullscreen
+        batteryEstimates = (try? c.decodeIfPresent(Bool.self, forKey: .batteryEstimates)) ?? nil ?? d.batteryEstimates
+        copyOnSelect = (try? c.decodeIfPresent(Bool.self, forKey: .copyOnSelect)) ?? nil ?? d.copyOnSelect
+        copyScreenshots = (try? c.decodeIfPresent(Bool.self, forKey: .copyScreenshots)) ?? nil ?? d.copyScreenshots
         if !["auto", "tr", "en"].contains(language) { language = "auto" }
         penguinSize = min(3, max(1, penguinSize))
     }

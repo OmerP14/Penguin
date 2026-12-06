@@ -1,6 +1,8 @@
 import AppKit
 
-/// "Cihaz şarjları" penceresi. Pencere açılınca ve Yenile'ye basınca okur; arka planda takip yok.
+/// "Cihaz şarjları" penceresi. Pencere açılınca ve Yenile'ye basınca okur.
+/// Şarj süresi tahmini açıksa okumalar geçmişe yazılır ve kartlarda tahmin gösterilir; şarj olan bir
+/// cihaz varken pencere açık kaldıkça 20 sn'de bir yenilenir (pencere kapanınca durur).
 final class DevicesWindow: NSWindowController, NSWindowDelegate {
     private let sprites: Sprites
     var onWorking: ((Bool) -> Void)?
@@ -15,9 +17,12 @@ final class DevicesWindow: NSWindowController, NSWindowDelegate {
     private let emptyTitle = NSTextField(labelWithString: "")
     private let emptyDetail = NSTextField(wrappingLabelWithString: "")
     private var generation = 0
+    private let estimates: Bool
+    private var autoRefresh: Timer?
 
-    init(sprites: Sprites) {
+    init(sprites: Sprites, estimates: Bool) {
         self.sprites = sprites
+        self.estimates = estimates
         emptyPenguin = SpriteView(image: sprites.frame(.walk, 0), size: 88)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 460),
                               styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
@@ -127,16 +132,23 @@ final class DevicesWindow: NSWindowController, NSWindowDelegate {
         onWorking?(true)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let (devices, btOff) = DeviceBattery.readAll()
+            let history = self?.estimates == true ? BatteryHistory.record(devices.filter { !$0.parts.isEmpty }) : [:]
             DispatchQueue.main.async { [weak self] in
                 guard let self, gen == self.generation else { return }
                 onWorking?(false)
                 refreshButton.isEnabled = true
-                show(devices, bluetoothOff: btOff)
+                show(devices, bluetoothOff: btOff, history: history)
+                autoRefresh?.invalidate()
+                autoRefresh = nil
+                if estimates, devices.contains(where: { $0.charging && !$0.parts.isEmpty }) {
+                    autoRefresh = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in self?.refresh() }
+                    autoRefresh?.tolerance = 2
+                }
             }
         }
     }
 
-    private func show(_ devices: [DeviceBatteryInfo], bluetoothOff: Bool) {
+    private func show(_ devices: [DeviceBatteryInfo], bluetoothOff: Bool, history: [String: [BatteryHistory.Reading]]) {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let time = DateFormatter()
         time.locale = L.locale
@@ -157,7 +169,7 @@ final class DevicesWindow: NSWindowController, NSWindowDelegate {
         emptyView.isHidden = true
         scroll.isHidden = false
         for d in devices {
-            let card = DeviceCard(d)
+            let card = DeviceCard(d, estimate: estimates ? BatteryHistory.estimate(d, history) : nil)
             stack.addArrangedSubview(card)
             card.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
@@ -174,6 +186,8 @@ final class DevicesWindow: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         generation += 1
+        autoRefresh?.invalidate()
+        autoRefresh = nil
         onWorking?(false)
         onClose?()
     }
@@ -185,7 +199,7 @@ private final class FlippedView: NSView {
 
 /// Bir cihaz kartı: ikon · ad / bağlantı · pil çubuk(lar)ı.
 private final class DeviceCard: NSView {
-    init(_ d: DeviceBatteryInfo) {
+    init(_ d: DeviceBatteryInfo, estimate: String?) {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
@@ -204,6 +218,13 @@ private final class DeviceCard: NSView {
         connection.textColor = .secondaryLabelColor
 
         let texts = NSStackView(views: [name, connection])
+        if let estimate, !d.parts.isEmpty {
+            let e = NSTextField(wrappingLabelWithString: "⏱ " + estimate)
+            e.font = .systemFont(ofSize: 11)
+            e.textColor = .secondaryLabelColor
+            e.preferredMaxLayoutWidth = 220
+            texts.addArrangedSubview(e)
+        }
         texts.orientation = .vertical
         texts.alignment = .leading
         texts.spacing = 2

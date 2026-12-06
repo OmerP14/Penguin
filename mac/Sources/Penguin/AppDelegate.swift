@@ -14,6 +14,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var uninstallWindow: UninstallWindow?
     private var settingsWindow: SettingsWindow?
     private var bubble: SpeechBubble?
+    private let selectionCopier = SelectionCopier()
+    private let screenshotCopier = ScreenshotCopier()
+    /// Şarj süresi tahmini: 30 dakikada bir hafif pil okuması (sadece ayar açık ve penguen çalışırken).
+    private var batteryTimer: Timer?
+    /// Düşük pil uyarısı bir kez verilen cihazlar (şarj edilene / %30'u geçene kadar tekrar yok).
+    private var lowWarned = Set<String>()
     private var settings = Settings.load()
 
     /// Penguen şu an çalışıyor mu (görünür ve gizlenmemiş). Değilse tüm timer'lar durur.
@@ -82,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func openSettings() {
         if settingsWindow == nil {
-            let w = SettingsWindow(settings: settings)
+            let w = SettingsWindow(sprites: window.sprites, settings: settings)
             w.onChange = { [unowned self] new in apply(new) }
             w.onUninstallPenguin = { [unowned self] in uninstallPenguin() }
             w.onClose = { [unowned self] in DispatchQueue.main.async { self.settingsWindow = nil } }
@@ -108,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.setAlwaysOnTop(s.alwaysOnTop)
         window.setHideInFullscreen(s.hideInFullscreen)
         if !s.speechBubbles { bubble?.dismiss() }
+        updateFeatures()
         if s.rememberPosition { savePosition() }
         updateVisibility()
     }
@@ -191,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Tek cihaz şarjları penceresi; kapanınca bırakılır.
     private func openDevices() {
         if devicesWindow == nil {
-            let w = DevicesWindow(sprites: window.sprites)
+            let w = DevicesWindow(sprites: window.sprites, estimates: settings.batteryEstimates)
             w.onWorking = { [unowned self] busy in brain.setWorking(busy) }
             w.onClose = { [unowned self] in DispatchQueue.main.async { self.devicesWindow = nil } }
             devicesWindow = w
@@ -233,8 +240,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateRunning() {
         let shouldRun = window.isVisible && window.occlusionState.contains(.visible)
-        guard shouldRun != running else { return }
-        running = shouldRun
-        if shouldRun { brain.resume() } else { brain.pause() }
+        if shouldRun != running {
+            running = shouldRun
+            if shouldRun { brain.resume() } else { brain.pause() }
+        }
+        updateFeatures()
+    }
+
+    /// Ayarlara ve duruma göre kopyalayıcıları ve pil zamanlayıcısını açar/kapatır.
+    private func updateFeatures() {
+        let fullScreenNow = fullScreen.isFullScreen
+        // Metin kopyalama tam ekranda (oyun, video) tamamen kapanır.
+        if settings.copyOnSelect && !fullScreenNow { selectionCopier.start() } else { selectionCopier.stop() }
+        if settings.copyScreenshots { screenshotCopier.start() } else { screenshotCopier.stop() }
+
+        let logBattery = settings.batteryEstimates && !menu.userHidden && !(settings.hideInFullscreen && fullScreenNow)
+        if logBattery, batteryTimer == nil {
+            let t = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in self?.logBattery() }
+            t.tolerance = 5 * 60
+            batteryTimer = t
+        } else if !logBattery, let t = batteryTimer {
+            t.invalidate()
+            batteryTimer = nil
+        }
+    }
+
+    /// Sessiz pil kaydı (şarj tahmini için) + düşük pil uyarısı.
+    private func logBattery() {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let devices = DeviceBattery.readLight() else { return }   // pencere okuyorsa bu tur atlanır
+            BatteryHistory.record(devices)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                for d in devices {
+                    guard let p = d.parts.map(\.percent).min() else { continue }
+                    if d.charging || p > 30 { self.lowWarned.remove(d.name); continue }
+                    if p <= 15, self.lowWarned.insert(d.name).inserted {
+                        self.say(L.t("🔋 \(d.name): şarj %\(p) kaldı.", "🔋 \(d.name): \(p)% battery left."))
+                    }
+                }
+            }
+        }
     }
 }

@@ -21,9 +21,29 @@ struct DeviceBatteryInfo {
 ///  2) IOKit "BatteryPercent" özelliği: Magic Mouse/Keyboard/Trackpad ve pilini HID ile bildirenler.
 ///  3) Razer (USB alıcı / kablo): Razer'ın kendi pil sorgusu (HID özellik raporu, sadece GET).
 ///  4) Diğer USB alıcılı cihazlar (HyperX vb.): standart HID pil alanı, sadece okunur.
-/// Sadece pencere açılınca / Yenile'ye basınca okunur; arka planda takip yok.
+/// Tam okuma pencere açılınca / Yenile'ye basınca yapılır. "Şarj süresi tahmini" açıksa 30 dakikada bir
+/// HAFİF okuma yapılır: cihaza deneme-yanılma sorusu gitmez (Razer'a bilinen tek soru, standart HID'de
+/// sadece daha önce pil verdiği görülen cihaz). Art arda sorular alıcıyı meşgul edip fareyi takılabiliyordu.
 enum DeviceBattery {
+    private static let lock = NSLock()
+    /// Tam okumada öğrenilenler (hafif okuma sadece bunları sorar).
+    private static var knownRazerTid: [Int: UInt8] = [:]
+    private static var knownHID = Set<String>()
+
     static func readAll() -> (devices: [DeviceBatteryInfo], bluetoothOff: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
+        return readCore(light: false)
+    }
+
+    /// Arka plan (şarj tahmini) okuması. Pencere o sırada okuyorsa bu tur atlanır (nil).
+    static func readLight() -> [DeviceBatteryInfo]? {
+        guard lock.try() else { return nil }
+        defer { lock.unlock() }
+        return readCore(light: true).devices.filter { !$0.parts.isEmpty }
+    }
+
+    private static func readCore(light: Bool) -> (devices: [DeviceBatteryInfo], bluetoothOff: Bool) {
         var list: [DeviceBatteryInfo] = []
         let (bt, off) = readBluetooth()
         list += bt
@@ -35,9 +55,9 @@ enum DeviceBattery {
                 list.append(d)
             }
         }
-        list += readRazer()
+        list += readRazer(light: light)
         // Standart HID pil alanı (USB alıcılı kulaklık/fare/klavye — HyperX vb.)
-        for d in readStandardHID() where !list.contains(where: { sameDevice($0.name, d.name) }) {
+        for d in readStandardHID(light: light) where !list.contains(where: { sameDevice($0.name, d.name) }) {
             list.append(d)
         }
         list.sort { ($0.parts.isEmpty ? 1 : 0, $0.kind.rawValue, $0.name) < ($1.parts.isEmpty ? 1 : 0, $1.kind.rawValue, $1.name) }
@@ -138,7 +158,7 @@ enum DeviceBattery {
     /// Fare/klavye protokolünde cihaza göre değişen işlem kimlikleri; çalışan ilki kullanılır.
     private static let transactionIds: [UInt8] = [0x1F, 0x3F, 0xFF, 0x08]
 
-    private static func readRazer() -> [DeviceBatteryInfo] {
+    private static func readRazer(light: Bool) -> [DeviceBatteryInfo] {
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         IOHIDManagerSetDeviceMatching(manager, [kIOHIDVendorIDKey: razerVid] as CFDictionary)
         guard let set = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>, !set.isEmpty else { return [] }
@@ -161,7 +181,7 @@ enum DeviceBattery {
                 let featureSize = (IOHIDDeviceGetProperty(d, kIOHIDMaxFeatureReportSizeKey as CFString) as? NSNumber)?.intValue ?? 0
                 if headset64Pids.contains(pid) ? featureSize >= 64 : featureSize >= 90 {
                     supported = true
-                    reading = headset64Pids.contains(pid) ? queryHeadset(d) : queryMouseKeyboard(d)
+                    reading = headset64Pids.contains(pid) ? queryHeadset(d, light: light) : queryMouseKeyboard(d, pid: pid, light: light)
                     if reading.pct != nil { break }
                 }
             }
@@ -185,24 +205,29 @@ enum DeviceBattery {
         return (r == kIOReturnSuccess, r == kIOReturnNotPermitted)
     }
 
-    private static func queryMouseKeyboard(_ d: IOHIDDevice) -> (Double?, Bool, Bool) {
+    private static func queryMouseKeyboard(_ d: IOHIDDevice, pid: Int, light: Bool) -> (Double?, Bool, Bool) {
         let o = open(d)
         guard o.ok else { return (nil, false, o.denied) }
         defer { IOHIDDeviceClose(d, IOOptionBits(kIOHIDOptionsTypeNone)) }
-        for tid in transactionIds {
-            guard let bat = razerQuery90(d, tid: tid, cls: 0x07, id: 0x80) else { continue }
-            let chg = razerQuery90(d, tid: tid, cls: 0x07, id: 0x84)
+        // Hafif okumada tek kimlik (bilinen ya da en yaygını), tek deneme.
+        let known = knownRazerTid[pid]
+        let tids = light ? [known ?? transactionIds[0]] : (known.map { [$0] } ?? []) + transactionIds.filter { $0 != known }
+        let attempts = light ? 1 : 3
+        for tid in tids {
+            guard let bat = razerQuery90(d, tid: tid, cls: 0x07, id: 0x80, attempts: attempts) else { continue }
+            knownRazerTid[pid] = tid
+            let chg = razerQuery90(d, tid: tid, cls: 0x07, id: 0x84, attempts: attempts)
             return (Double(bat[9]) / 255 * 100, chg?[9] == 1, false)   // hassas değer (0-255)
         }
         return (nil, false, false)
     }
 
     /// 90 baytlık Razer raporu (rapor kimliği 0): [1]=işlem no, [5]=arg sayısı, [6]=sınıf, [7]=komut, [88]=XOR(2..87).
-    private static func razerQuery90(_ d: IOHIDDevice, tid: UInt8, cls: UInt8, id: UInt8) -> [UInt8]? {
+    private static func razerQuery90(_ d: IOHIDDevice, tid: UInt8, cls: UInt8, id: UInt8, attempts: Int) -> [UInt8]? {
         var req = [UInt8](repeating: 0, count: 90)
         req[1] = tid; req[5] = 0x02; req[6] = cls; req[7] = id
         req[88] = req[2...87].reduce(0, ^)
-        for _ in 0..<3 {
+        for _ in 0..<attempts {
             guard IOHIDDeviceSetReport(d, kIOHIDReportTypeFeature, 0, req, req.count) == kIOReturnSuccess else { return nil }
             usleep(60_000)
             var resp = [UInt8](repeating: 0, count: 90)
@@ -217,18 +242,19 @@ enum DeviceBattery {
 
     private static var headsetTid: UInt8 = 1
 
-    private static func queryHeadset(_ d: IOHIDDevice) -> (Double?, Bool, Bool) {
+    private static func queryHeadset(_ d: IOHIDDevice, light: Bool) -> (Double?, Bool, Bool) {
         let o = open(d)
         guard o.ok else { return (nil, false, o.denied) }
         defer { IOHIDDeviceClose(d, IOOptionBits(kIOHIDOptionsTypeNone)) }
-        guard let bat = razerQuery64(d, cls: 0x07, id: 0x80), bat[10] <= 100 else { return (nil, false, false) } // >100: bağlı değil
-        let chg = razerQuery64(d, cls: 0x07, id: 0x84)
+        let attempts = light ? 1 : 4
+        guard let bat = razerQuery64(d, cls: 0x07, id: 0x80, attempts: attempts), bat[10] <= 100 else { return (nil, false, false) } // >100: bağlı değil
+        let chg = razerQuery64(d, cls: 0x07, id: 0x84, attempts: attempts)
         return (Double(bat[10]), chg?[10] == 1, false)
     }
 
     /// 64 baytlık kulaklık raporu: [0]=0x07 (rapor kimliği), [2]=işlem no, [6]=arg sayısı, [7]=sınıf, [8]=komut, [62]=XOR(3..60).
-    private static func razerQuery64(_ d: IOHIDDevice, cls: UInt8, id: UInt8) -> [UInt8]? {
-        for _ in 0..<4 {
+    private static func razerQuery64(_ d: IOHIDDevice, cls: UInt8, id: UInt8, attempts: Int) -> [UInt8]? {
+        for _ in 0..<attempts {
             let tid = headsetTid
             headsetTid &+= 1
             var req = [UInt8](repeating: 0, count: 64)
@@ -255,7 +281,7 @@ enum DeviceBattery {
     /// "Battery Strength" (Generic Device Controls 0x06/0x20) ya da Battery System
     /// "AbsoluteStateOfCharge"/"RemainingCapacity" (0x85/0x65, 0x66). Sadece okunur.
     /// Apple aksesuarları (IOKit'ten gelir) ve Razer (kendi sorgusu) hariç.
-    private static func readStandardHID() -> [DeviceBatteryInfo] {
+    private static func readStandardHID(light: Bool) -> [DeviceBatteryInfo] {
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         IOHIDManagerSetDeviceMatching(manager, nil)
         guard let set = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> else { return [] }
@@ -277,6 +303,7 @@ enum DeviceBattery {
             guard !battery.isEmpty else { continue }
             let name = (IOHIDDeviceGetProperty(d, kIOHIDProductKey as CFString) as? String) ?? L.t("USB cihazı", "USB device")
             guard seen.insert(name).inserted else { continue }
+            if light && !knownHID.contains(name) { continue }   // arka planda sadece daha önce pil verenler
 
             var pct: Int?
             var denied = false
@@ -297,6 +324,7 @@ enum DeviceBattery {
             } else {
                 denied = r == kIOReturnNotPermitted
             }
+            if pct != nil { knownHID.insert(name) }
             result.append(DeviceBatteryInfo(
                 name: name, kind: guessKind(name), parts: pct.map { [.init(label: "", percent: $0)] } ?? [],
                 connection: L.t("USB alıcı", "USB receiver"),
