@@ -178,5 +178,55 @@ pati/
 ## 9. İleride (şimdilik YAPMA)
 
 - Nova sesli asistanla entegrasyon (penguen Nova'nın yüzü olur)
-- Mac sürümü
 - Birden fazla karakter / kostüm
+
+---
+
+# 10. Mac sürümü (`mac/` klasörü)
+
+Windows kodu (WinForms, P/Invoke, registry) Mac'te çalışmaz; Mac sürümü aynı fikirle **sıfırdan, yerel** yazılır. Aynı kurallar geçerli: performans bütçesi (Etkinlik Monitörü → "Bellek" < 30 MB, uyurken CPU %0), NuGet/paket yok, internete sadece kullanıcı isteyince, temizlikte bölüm 5'in Mac karşılığı zorunlu.
+
+## 10.1 Teknoloji
+
+- **Swift + AppKit** (SwiftUI/Electron/WebView YOK — daha çok RAM). Dış paket yok, sadece Apple'ın kendi kütüphaneleri.
+- Swift Package (`mac/Package.swift`), Xcode projesi gerekmez. `mac/build.sh` derler ve `mac/build/Penguin.app` paketini kurar (ad-hoc imzalı).
+- Dock'ta ve Cmd+Tab'da görünmez (`LSUIElement`). Pencere: kenarlıksız, şeffaf `NSPanel`, tüm masaüstlerinde (Spaces) görünür.
+- Sprite sheet aynı: `src/Penguin/assets/penguin.png` (40×40 kareler), `NearestNeighbor` (interpolation none) ile 2× çizilir.
+- Animasyon: tek `Timer`, 8 FPS; uyurken durur.
+- Ayarlar: `~/Library/Application Support/Penguin/settings.json`.
+
+## 10.2 Windows → Mac karşılıkları
+
+| Windows | Mac |
+|---|---|
+| Görev çubuğunun üstü | Dock'un üstü, sağ alt (`NSScreen.visibleFrame`) |
+| Sistem tepsisi ikonu | Menü çubuğu ikonu (`NSStatusItem`) |
+| Windows Search | Spotlight (`NSMetadataQuery`) + Masaüstü/Belgeler/İndirilenler yedek tarama |
+| Registry'deki yüklü programlar | `/Applications`, `~/Applications` içindeki `.app`'ler (bundle id, ad, üretici) |
+| `%APPDATA%`, `%LOCALAPPDATA%`… | `~/Library/Application Support`, `Caches`, `Preferences`, `Containers`, `Group Containers`, `Saved Application State`, `Logs`, `HTTPStorages`, `WebKit`, `LaunchAgents` |
+| Çöp Kutusu | `FileManager.trashItem` (geri alınabilir) |
+| Bluetooth/Razer pil | IOKit kayıt defterindeki `BatteryPercent` (Bluetooth fare/klavye/kulaklık) |
+| Windows Update + winget | `softwareupdate -l` + (kuruluysa) `brew outdated` — sadece butonla |
+| Program kaldır | `.app`'i Çöp'e at + artıklarını tara |
+| HKCU Run | Giriş öğesi (`SMAppService.mainApp`) |
+| Tam ekran algılama (appbar) | Olay tabanlı: aktif masaüstü/uygulama değişince bakılır, sürekli kontrol yok |
+
+## 10.3 Mac güvenlik kuralları (bölüm 5'in karşılığı)
+
+- Asla aday olmaz: Masaüstü, Belgeler, İndirilenler, Resimler, Filmler, Müzik, iCloud Drive (`~/Library/Mobile Documents`), Fotoğraflar arşivi, korunan klasörler.
+- Asla dokunulmaz: `/System`, `/usr`, `/bin`, `/sbin`, `/Library/Apple`, `com.apple.*` ile başlayan her şey, Penguin'in kendi klasörü, çalışan bir uygulamanın klasörü.
+- Proje koruması aynı (`.git`, `Package.swift`, `*.xcodeproj`, `package.json`, Unity `Assets`+`ProjectSettings`…).
+- Yol doğrulaması, silmeden önce yeniden doğrulama, sembolik bağlantı takip etmeme, log (`~/Library/Application Support/Penguin/log.txt`) aynen geçerli.
+- Yönetici izni isteyen yerler (`/Library/...`) varsayılan işaretsiz.
+
+## 10.4 Mac aşamaları
+
+- [x] **Aşama M1 — İskelet:** Swift Package, `build.sh` → `Penguin.app` (Dock'ta görünmez). Kenarlıksız şeffaf pencere, Dock'un üstünde sağ altta sabit penguen, sürükleme, sağ tık → Çıkış. RAM ölçümü. ✅ Ölçüm: ~11 MB bellek, boşta %0 CPU, uygulama 91 KB.
+- [ ] **Aşama M2 — Canlanma:** Durum makinesi (oturma, uyuma, zıplama, 11 eğlence animasyonu) Windows'takiyle aynı; uyurken timer durur (CPU %0).
+- [ ] **Aşama M3 — Menü + menü çubuğu ikonu:** Sol tık menüsü, menü çubuğu ikonu (Göster/Gizle, Çıkış), tam ekranda gizlenme.
+- [ ] **Aşama M4 — Dosya bul:** Spotlight + yedek tarama; çift tık → aç, sağ tık → Finder'da göster.
+- [ ] **Aşama M5 — Artık temizliği:** Tarama + gösterme, sonra onaylı Çöp'e gönderme, log, güvenlik testleri.
+- [ ] **Aşama M6 — Cihaz şarjları:** IOKit ile Bluetooth cihaz pilleri.
+- [ ] **Aşama M7 — Güncellemeler + program kaldır.**
+- [ ] **Aşama M8 — Ayarlar:** Dil, girişte başlat, boyut, yerini hatırla, konuşma balonları.
+- [ ] **Aşama M9 — Cila + dağıtım:** Uygulama ikonu (.icns), README'ye Mac bölümü, GitHub Release'e `Penguin-mac.zip`, kendini güncelleme.
