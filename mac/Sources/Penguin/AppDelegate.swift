@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cleanerWindow: CleanerWindow?
     private var welcomeWindow: WelcomeWindow?
     private var devicesWindow: DevicesWindow?
+    private var updatesWindow: UpdatesWindow?
     private var settings = Settings.load()
 
     /// Penguen şu an çalışıyor mu (görünür ve gizlenmemiş). Değilse tüm timer'lar durur.
@@ -37,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.onOpenSearch = { [unowned self] in openSearch() }
         menu.onOpenCleaner = { [unowned self] in openCleaner() }
         menu.onOpenDevices = { [unowned self] in openDevices() }
+        menu.onOpenUpdates = { [unowned self] in openUpdates() }
 
         // Tam ekran uygulama (oyun, video…) açılınca penguen tamamen durur (CPU %0).
         // Görünmez olmayı macOS anında yapar (.fullScreenNone); bu izleyici timer'ları durdurur.
@@ -103,6 +105,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             devicesWindow = w
         }
         devicesWindow?.show()
+    }
+
+    /// Tek güncellemeler penceresi; kapanınca bırakılır.
+    private func openUpdates() {
+        if updatesWindow == nil {
+            let w = UpdatesWindow(sprites: window.sprites)
+            w.onWorking = { [unowned self] busy in brain.setWorking(busy) }
+            w.onClose = { [unowned self] in DispatchQueue.main.async { self.updatesWindow = nil } }
+            updatesWindow = w
+        }
+        updatesWindow?.show()
     }
 
     /// Gizle/Göster ve tam ekran durumuna göre pencereyi göster/sakla.

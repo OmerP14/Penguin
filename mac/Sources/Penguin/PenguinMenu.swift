@@ -11,6 +11,7 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
     var onOpenSearch: (() -> Void)?
     var onOpenCleaner: (() -> Void)?
     var onOpenDevices: (() -> Void)?
+    var onOpenUpdates: (() -> Void)?
     /// Kullanıcı "Gizle" dedi.
     var onSetHidden: ((Bool) -> Void)?
     private(set) var userHidden = false
@@ -39,7 +40,7 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
         add(menu, L.t("Temizlik", "Cleanup"), "sparkles", #selector(openCleaner))
         add(menu, L.t("Program kaldır", "Uninstall apps"), "trash", nil)
         add(menu, L.t("Cihaz şarjları", "Device batteries"), "battery.75percent", #selector(openDevices))
-        add(menu, L.t("Güncellemeler", "Updates"), "arrow.triangle.2.circlepath", nil)
+        add(menu, L.t("Güncellemeler", "Updates"), "arrow.triangle.2.circlepath", #selector(openUpdates))
         add(menu, L.t("Ayarlar", "Settings"), "gearshape", nil)
         menu.addItem(.separator())
         add(menu, L.t("Gizle", "Hide"), "eye.slash", #selector(hide))
@@ -89,6 +90,7 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
     @objc private func openSearch() { onOpenSearch?() }
     @objc private func openCleaner() { onOpenCleaner?() }
     @objc private func openDevices() { onOpenDevices?() }
+    @objc private func openUpdates() { onOpenUpdates?() }
     @objc private func hide() { setHidden(true) }
     @objc private func toggleHidden() { setHidden(!userHidden) }
 

@@ -230,6 +230,7 @@ Windows kodu (WinForms, P/Invoke, registry) Mac'te çalışmaz; Mac sürümü ay
 - [x] **Aşama M6 — Cihaz şarjları:** 4 kaynak: Bluetooth (system_profiler, AirPods sol/sağ/kutu dahil), IOKit BatteryPercent, Razer (HID özellik raporu), standart HID pil kullanımı (0x06/0x20, 0x85/0x65-66; HyperX vb.). Sadece pencere açılınca/yenilenince okunur.
   - ✅ Örnek verilerle doğrulandı; gerçek cihazla (AirPods, HyperX, Razer) Mac testi sonra yapılacak.
   - Windows'a da eklendi: Bluetooth LE Pil Servisi (GATT 0x180F/0x2A19) ve standart HID pil kullanımı. Önceden sadece Razer ve klasik Bluetooth özelliği okunuyordu. Windows'ta derlenip test edilecek.
-- [ ] **Aşama M7 — Güncellemeler + program kaldır.**
+- [x] **Aşama M7a — Güncellemeler:** Çevrimdışı "Bu Mac" raporu (model, işlemci, bellek, macOS, disk, pil sağlığı; seri no gösterilmez). Butonla: `softwareupdate -l` (kurulum Sistem Ayarları'na bırakılır, asla yeniden başlatmaz) + Homebrew `outdated --json=v2` (kullanıcının kurdukları seçili, yardımcı paketler ayrı ve seçisiz, sabitlenmişler gizli); onaydan sonra sırayla `brew upgrade` (tam yol, kabuk yok, girdi /dev/null, ad doğrulaması); güncelleme sürerken pencere kapanmaz. App Store için "App Store'u aç".
+- [ ] **Aşama M7b — Program kaldır:** `.app`'i Çöp'e at + artıklarını tara.
 - [ ] **Aşama M8 — Ayarlar:** Dil, girişte başlat, boyut, yerini hatırla, konuşma balonları.
 - [ ] **Aşama M9 — Cila + dağıtım:** Uygulama ikonu (.icns), README'ye Mac bölümü, GitHub Release'e `Penguin-mac.zip`, kendini güncelleme.
