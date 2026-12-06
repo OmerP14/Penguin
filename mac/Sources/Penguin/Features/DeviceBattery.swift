@@ -20,6 +20,7 @@ struct DeviceBatteryInfo {
 ///     klavye, oyun kolu… pilini macOS'a bildiren her Bluetooth cihazı.
 ///  2) IOKit "BatteryPercent" özelliği: Magic Mouse/Keyboard/Trackpad ve pilini HID ile bildirenler.
 ///  3) Razer (USB alıcı / kablo): Razer'ın kendi pil sorgusu (HID özellik raporu, sadece GET).
+///  4) Diğer USB alıcılı cihazlar (HyperX vb.): standart HID pil alanı, sadece okunur.
 /// Sadece pencere açılınca / Yenile'ye basınca okunur; arka planda takip yok.
 enum DeviceBattery {
     static func readAll() -> (devices: [DeviceBatteryInfo], bluetoothOff: Bool) {
@@ -35,6 +36,10 @@ enum DeviceBattery {
             }
         }
         list += readRazer()
+        // Standart HID pil alanı (USB alıcılı kulaklık/fare/klavye — HyperX vb.)
+        for d in readStandardHID() where !list.contains(where: { sameDevice($0.name, d.name) }) {
+            list.append(d)
+        }
         list.sort { ($0.parts.isEmpty ? 1 : 0, $0.kind.rawValue, $0.name) < ($1.parts.isEmpty ? 1 : 0, $1.kind.rawValue, $1.name) }
         return (list, off)
     }
@@ -244,6 +249,65 @@ enum DeviceBattery {
         return nil
     }
 
+    // ───────────── 4) Standart HID pil alanı (her marka) ─────────────
+
+    /// USB ile bağlı (alıcılı ya da kablolu) cihazların standart HID pil alanı:
+    /// "Battery Strength" (Generic Device Controls 0x06/0x20) ya da Battery System
+    /// "AbsoluteStateOfCharge"/"RemainingCapacity" (0x85/0x65, 0x66). Sadece okunur.
+    /// Apple aksesuarları (IOKit'ten gelir) ve Razer (kendi sorgusu) hariç.
+    private static func readStandardHID() -> [DeviceBatteryInfo] {
+        let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+        IOHIDManagerSetDeviceMatching(manager, nil)
+        guard let set = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> else { return [] }
+
+        var result: [DeviceBatteryInfo] = []
+        var seen = Set<String>()
+        for d in set {
+            let vid = (IOHIDDeviceGetProperty(d, kIOHIDVendorIDKey as CFString) as? NSNumber)?.intValue ?? 0
+            let transport = (IOHIDDeviceGetProperty(d, kIOHIDTransportKey as CFString) as? String) ?? ""
+            guard vid != 0x05AC, vid != razerVid, vid != 0, transport == "USB" else { continue }
+            guard let elements = IOHIDDeviceCopyMatchingElements(d, nil, IOOptionBits(kIOHIDOptionsTypeNone)) as? [IOHIDElement]
+            else { continue }
+            let battery = elements.filter { e in
+                let page = IOHIDElementGetUsagePage(e), usage = IOHIDElementGetUsage(e)
+                let type = IOHIDElementGetType(e)
+                guard type == kIOHIDElementTypeFeature || type == kIOHIDElementTypeInput_Misc else { return false }
+                return (page == 0x06 && usage == 0x20) || (page == 0x85 && (usage == 0x65 || usage == 0x66))
+            }
+            guard !battery.isEmpty else { continue }
+            let name = (IOHIDDeviceGetProperty(d, kIOHIDProductKey as CFString) as? String) ?? L.t("USB cihazı", "USB device")
+            guard seen.insert(name).inserted else { continue }
+
+            var pct: Int?
+            var denied = false
+            let r = IOHIDDeviceOpen(d, IOOptionBits(kIOHIDOptionsTypeNone))
+            if r == kIOReturnSuccess {
+                // 0x00020000 = kIOHIDDeviceGetValueWithUpdate: değeri cihazdan taze iste (GET report)
+                let valuePtr = UnsafeMutablePointer<Unmanaged<IOHIDValue>>.allocate(capacity: 1)
+                defer { valuePtr.deallocate() }
+                for e in battery {
+                    guard IOHIDDeviceGetValueWithOptions(d, e, valuePtr, 0x0002_0000) == kIOReturnSuccess else { continue }
+                    let v = valuePtr.pointee.takeUnretainedValue()
+                    let raw = IOHIDValueGetIntegerValue(v)
+                    let lo = IOHIDElementGetLogicalMin(e), hi = IOHIDElementGetLogicalMax(e)
+                    let p = hi > lo && hi != 100 ? (raw - lo) * 100 / (hi - lo) : raw
+                    if (0...100).contains(p) { pct = p; break }
+                }
+                IOHIDDeviceClose(d, IOOptionBits(kIOHIDOptionsTypeNone))
+            } else {
+                denied = r == kIOReturnNotPermitted
+            }
+            result.append(DeviceBatteryInfo(
+                name: name, kind: guessKind(name), parts: pct.map { [.init(label: "", percent: $0)] } ?? [],
+                connection: L.t("USB alıcı", "USB receiver"),
+                note: pct != nil ? nil
+                    : denied ? L.t("macOS izin vermedi: Sistem Ayarları › Gizlilik ve Güvenlik › Giriş İzleme'de Penguin'i aç.",
+                                   "macOS denied access: turn on Penguin in System Settings › Privacy & Security › Input Monitoring.")
+                    : L.t("Kapalı, uykuda ya da alıcıya bağlı değil.", "Off, asleep or not connected to the receiver.")))
+        }
+        return result
+    }
+
     // ───────────── Yardımcılar ─────────────
 
     static func guessKind(_ text: String) -> DeviceKind {
@@ -251,7 +315,7 @@ enum DeviceBattery {
         func any(_ words: [String]) -> Bool { words.contains { n.contains($0) } }
         if any(["speaker", "hoparlör", "soundbar", "flip", "charge 5", "boombox"]) { return .other }
         if any(["airpods", "headphone", "headset", "kulaklık", "buds", "beats", "earbuds", "blackshark", "kraken",
-                "barracuda", "hammerhead", "hyperx cloud", "wh-1000", "wf-1000", "jbl", "bose", "sony"]) { return .headphones }
+                "barracuda", "hammerhead", "hyperx cloud", "cloud iii", "cloud 3", "cloud alpha", "cloud flight", "wh-1000", "wf-1000", "jbl", "bose", "sony"]) { return .headphones }
         if any(["trackpad"]) { return .trackpad }
         if any(["mouse", "fare", "deathadder", "basilisk", "viper", "naga", "orochi", "cobra", "mamba", "pulsefire", "mx master", "mx anywhere"]) { return .mouse }
         if any(["keyboard", "klavye", "blackwidow", "huntsman", "deathstalker", "ornata", "alloy", "mx keys"]) { return .keyboard }
