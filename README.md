@@ -7,13 +7,15 @@
 <h1 align="center">Penguin</h1>
 
 <p align="center">
-  A tiny pixel-art penguin that lives above your Windows taskbar.<br>
+  A tiny pixel-art penguin that lives on your Windows or Mac desktop.<br>
   Click it to find files, clean up junk, uninstall programs, check device batteries and install updates.
 </p>
 
 <p align="center">
   <a href="https://github.com/OmerP14/Penguin/releases/latest"><b>⬇️ Download Penguin.exe</b></a>
-  &nbsp;·&nbsp; Windows 10 / 11 &nbsp;·&nbsp; ~620 KB
+  &nbsp;·&nbsp; Windows 10 / 11 &nbsp;·&nbsp; ~620 KB<br>
+  <a href="https://github.com/OmerP14/Penguin/releases/download/mac-v1.0.0/Penguin-mac.zip"><b>⬇️ Download Penguin for Mac</b></a>
+  &nbsp;·&nbsp; macOS 13+ (Apple Silicon &amp; Intel) &nbsp;·&nbsp; ~1.2 MB
 </p>
 
 ---
@@ -31,6 +33,19 @@
 
 **Requires:** Windows 10 / 11 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 **Uninstall:** Settings › Installation › Uninstall, or Windows Settings › Apps › Penguin › Uninstall.
+
+## Mac
+
+1. Download **[Penguin-mac.zip](https://github.com/OmerP14/Penguin/releases/download/mac-v1.0.0/Penguin-mac.zip)**, open it and drag **Penguin.app** into **Applications**.
+2. **First launch:** macOS says it can't verify the developer (Penguin isn't notarized by Apple). Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Penguin. Only needed once.
+3. The penguin appears on your desktop and a small icon in the menu bar. On first launch it explains the permissions it can use:
+   - **Full Disk Access** — so Cleanup can see caches in protected folders (optional).
+   - **Accessibility** — only for "Copy selected text automatically" (optional, off by default).
+   - **Automation (Finder)** — asked only when you uninstall an App Store app, so Finder can move it to the Trash.
+4. **Updates itself:** at most once a day on startup it checks GitHub for a new Mac version and asks before installing (Settings › Installation). The download is verified: it must be Penguin, the expected version, and signed by the same developer.
+
+On the Mac the features are the same, done the Mac way: Spotlight search, Cleanup of `~/Library` caches and app leftovers (to the Trash), uninstall (to the Trash, leftovers included), Razer / Bluetooth / HID device batteries, macOS updates (`softwareupdate`) and Homebrew packages. ~13 MB of memory, 0% CPU while asleep.
+**Uninstall:** Settings › Installation › Uninstall Penguin, or drag Penguin.app to the Trash.
 
 ## What it does
 
@@ -101,4 +116,13 @@ Run `publish\Penguin.exe` and it installs itself. During development:
 dotnet run --project src/Penguin
 ```
 
-C# / .NET 10, WinForms (no WPF/Electron/WebView), no NuGet packages. The penguin and bubbles are drawn with layered windows (`UpdateLayeredWindow`); all UI is custom drawn. Full plan and rules: [PLAN.md](PLAN.md).
+**Mac** (Xcode command line tools, Swift 5.9+):
+
+```
+./mac/build.sh        # → mac/build/Penguin.app
+./mac/package.sh      # → mac/build/Penguin-mac.zip (release asset)
+```
+
+Swift + AppKit, no packages; universal binary (arm64 + x86_64). Mac releases are tagged `mac-vX.Y.Z` so they never mix with the Windows ones.
+
+Windows: C# / .NET 10, WinForms (no WPF/Electron/WebView), no NuGet packages. The penguin and bubbles are drawn with layered windows (`UpdateLayeredWindow`); all UI is custom drawn. Full plan and rules: [PLAN.md](PLAN.md).

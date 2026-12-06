@@ -4,9 +4,9 @@ import ApplicationServices
 /// "Seçtiğim metni otomatik kopyala": fareyle sürükleyerek ya da çift/üç tıklayarak metin seçince
 /// seçili metin panoya alınır.
 ///
-/// Windows'tan farkı: Cmd+C GÖNDERİLMEZ. Seçili metin macOS'un Erişilebilirlik arayüzünden
-/// (AXSelectedText) doğrudan OKUNUR — bu yüzden terminallerde de güvenlidir, hiçbir tuşa basılmaz.
-/// Bunun için macOS'un Erişilebilirlik izni gerekir (bir kez sorulur).
+/// Seçili metin önce macOS'un Erişilebilirlik arayüzünden (AXSelectedText) doğrudan OKUNUR. Seçimi
+/// duyurmayan uygulamalarda (bazı Chrome/Electron sayfaları) odak bir metin alanındaysa Cmd+C gönderilir;
+/// Mac'te Cmd+C terminalde de sadece kopyalar. Bunun için macOS'un Erişilebilirlik izni gerekir (bir kez sorulur).
 ///
 /// Kaynak: sadece fare bırakma olaylarını dinleyen sistem izleyicisi (olay yoksa CPU %0). Şifre
 /// alanları, Penguin'in kendi pencereleri ve Cmd/Ctrl/Option/Shift basılıyken çalışmaz.
@@ -52,29 +52,84 @@ final class SelectionCopier {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { SelectionCopier.copySelection() }
     }
 
+    /// Tanı: her denemenin sonucunu log'a yazar (sorun ararken açılır; normalde kapalı).
+    static var diagnostics = false
+    private static func note(_ s: String) { if diagnostics { Log.write("Metin kopyala: " + s) } }
+
+    /// Seçili metni duyurmayan uygulamalara (Chrome, VS Code ve diğer Electron uygulamaları) erişilebilirliği
+    /// açmaları söylenen uygulamalar (her uygulamaya bir kez).
+    private static var enabledPids = Set<pid_t>()
+
+    private static let textRoles: Set<String> = [kAXTextAreaRole as String, kAXTextFieldRole as String,
+                                                 kAXStaticTextRole as String, "AXWebArea", kAXComboBoxRole as String]
+
     private static func copySelection() {
-        guard trusted else { return }
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier { return }
-        let system = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(system, 0.3)   // yanıt vermeyen uygulama Penguin'i bekletmesin
-        var focused: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return }
-        let element = focused as! AXUIElement
+        guard trusted else { note("Erişilebilirlik izni yok"); return }
+        guard let front = NSWorkspace.shared.frontmostApplication else { return }
+        let pid = front.processIdentifier
+        if pid == ProcessInfo.processInfo.processIdentifier { return }
+        let appName = front.localizedName ?? "?"
+
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.3)   // yanıt vermeyen uygulama Penguin'i bekletmesin
+        if enabledPids.insert(pid).inserted {
+            // Chromium / Electron: erişilebilirlik ağacını aç (zararsız; ekran okuyucuların yaptığı).
+            AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        }
+
+        var focusedRef: CFTypeRef?
+        var err = AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &focusedRef)
+        if err != .success {
+            let system = AXUIElementCreateSystemWide()
+            AXUIElementSetMessagingTimeout(system, 0.3)
+            err = AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focusedRef)
+        }
+        guard err == .success, let focusedRef, CFGetTypeID(focusedRef) == AXUIElementGetTypeID() else {
+            note("\(appName): odaktaki öğe okunamadı (\(err.rawValue))")
+            return
+        }
+        let element = focusedRef as! AXUIElement
         AXUIElementSetMessagingTimeout(element, 0.3)
 
+        var roleRef: CFTypeRef?, subroleRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleRef)
+        AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subroleRef)
+        let role = roleRef as? String ?? "", subrole = subroleRef as? String ?? ""
         // Şifre alanı: asla.
-        var subrole: CFTypeRef?
-        if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success,
-           (subrole as? String) == (kAXSecureTextFieldSubrole as String) { return }
+        if subrole == (kAXSecureTextFieldSubrole as String) { return }
 
         var selected: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &selected) == .success,
-              let text = selected as? String,
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= 1_000_000 else { return }
-        let pb = NSPasteboard.general
-        if pb.string(forType: .string) == text { return }
-        pb.clearContents()
-        pb.setString(text, forType: .string)
+        if AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &selected) == .success,
+           let text = selected as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard text.count <= 1_000_000 else { return }
+            let pb = NSPasteboard.general
+            if pb.string(forType: .string) != text {
+                pb.clearContents()
+                pb.setString(text, forType: .string)
+            }
+            note("\(appName): kopyalandı (\(role), \(text.count) karakter)")
+            return
+        }
+
+        // Uygulama seçimi duyurmuyor ama odak bir metin alanında: Cmd+C gönder (Mac'te Cmd+C terminalde de
+        // sadece kopyalar). Metin dışı yerlerde (Finder listesi, pencere sürükleme) asla gönderilmez.
+        guard textRoles.contains(role) else {
+            note("\(appName): metin alanı değil (\(role))")
+            return
+        }
+        sendCopy()
+        note("\(appName): seçim okunamadı, Cmd+C gönderildi (\(role))")
+    }
+
+    /// Cmd+C (sadece kopyala tuşu; başka hiçbir tuş yok).
+    private static func sendCopy() {
+        let src = CGEventSource(stateID: .combinedSessionState)
+        let c: CGKeyCode = 8   // "C"
+        guard let down = CGEvent(keyboardEventSource: src, virtualKey: c, keyDown: true),
+              let up = CGEvent(keyboardEventSource: src, virtualKey: c, keyDown: false) else { return }
+        down.flags = .maskCommand
+        up.flags = .maskCommand
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
     }
 }

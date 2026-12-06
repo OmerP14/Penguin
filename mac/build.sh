@@ -7,15 +7,18 @@ set -euo pipefail
 cd "$(dirname "$0")"
 CONFIG="${1:-release}"
 APP="build/Penguin.app"
-VERSION="0.1.0"
+VERSION="1.0.0"
 
-swift build -c "$CONFIG"
-BIN="$(swift build -c "$CONFIG" --show-bin-path)/Penguin"
+# Evrensel ikili: hem Apple Silicon (arm64) hem Intel (x86_64) Mac'lerde çalışır.
+ARCHS=(--arch arm64 --arch x86_64)
+swift build -c "$CONFIG" "${ARCHS[@]}"
+BIN="$(swift build -c "$CONFIG" "${ARCHS[@]}" --show-bin-path)/Penguin"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Penguin"
 cp ../src/Penguin/assets/penguin.png "$APP/Contents/Resources/penguin.png"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -27,6 +30,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key><string>io.github.omerp14.penguin</string>
     <key>CFBundleExecutable</key><string>Penguin</string>
     <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>$VERSION</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>

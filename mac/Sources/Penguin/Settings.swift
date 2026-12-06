@@ -26,6 +26,9 @@ struct Settings: Codable {
     var copyOnSelect = false
     /// Yeni ekran görüntülerini otomatik panoya al.
     var copyScreenshots = false
+    /// Açılışta (günde en fazla 1 kez) Penguin'in yeni sürümüne bak; varsa sor.
+    var autoUpdate = true
+    var lastUpdateCheck: Date?
 
     init() {}
 
@@ -44,6 +47,8 @@ struct Settings: Codable {
         batteryEstimates = (try? c.decodeIfPresent(Bool.self, forKey: .batteryEstimates)) ?? nil ?? d.batteryEstimates
         copyOnSelect = (try? c.decodeIfPresent(Bool.self, forKey: .copyOnSelect)) ?? nil ?? d.copyOnSelect
         copyScreenshots = (try? c.decodeIfPresent(Bool.self, forKey: .copyScreenshots)) ?? nil ?? d.copyScreenshots
+        autoUpdate = (try? c.decodeIfPresent(Bool.self, forKey: .autoUpdate)) ?? nil ?? d.autoUpdate
+        lastUpdateCheck = (try? c.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)) ?? nil
         if !["auto", "tr", "en"].contains(language) { language = "auto" }
         penguinSize = min(3, max(1, penguinSize))
     }

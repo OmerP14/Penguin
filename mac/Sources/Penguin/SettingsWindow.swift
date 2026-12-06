@@ -10,6 +10,8 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
     var onChange: ((Settings) -> Void)?
     /// "Penguin'i kaldır" onaylandı.
     var onUninstallPenguin: (() -> Void)?
+    /// "Şimdi denetle": Penguin'in yeni sürümüne bak.
+    var onCheckForUpdate: (() -> Void)?
 
     private var settings: Settings
     private let sprites: Sprites
@@ -179,7 +181,17 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         // ── Kurulum
         section(L.t("Kurulum", "Installation"))
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        row(L.t("Kurulu · sürüm \(version)", "Installed · version \(version)"),
+        let checked = settings.lastUpdateCheck.map { d -> String in
+            let f = DateFormatter(); f.locale = L.locale; f.dateStyle = .medium; f.timeStyle = .short
+            return L.t("Son denetim: \(f.string(from: d)).", "Last checked: \(f.string(from: d)).")
+        } ?? L.t("Henüz yeni sürüm denetlenmedi.", "Not checked for a new version yet.")
+        row(L.t("Penguin \(version)", "Penguin \(version)"), checked,
+            button(L.t("Şimdi denetle", "Check now")) { [weak self] in self?.onCheckForUpdate?() })
+        row(L.t("Yeni sürümleri kendiliğinden denetle", "Check for new versions automatically"),
+            L.t("Açılışta, günde en fazla bir kez GitHub'da Penguin'in yeni sürümüne bakar; varsa kurmadan önce sorar.",
+                "On startup, at most once a day, looks for a new Penguin on GitHub; asks before installing."),
+            toggle(settings.autoUpdate) { [weak self] on in self?.settings.autoUpdate = on; self?.changed() })
+        row(L.t("Kurulu", "Installed"),
             Bundle.main.bundlePath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
             button(L.t("Finder'da göster", "Show in Finder")) {
                 NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
@@ -235,8 +247,8 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
             loginNote?.textColor = .systemOrange
         }
         if settings.copyOnSelect && !SelectionCopier.trusted {
-            copyNote?.stringValue = L.t("İzin gerekiyor: Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik'te Penguin'i aç. Penguin seçili metni okur; hiçbir tuşa basmaz.",
-                                        "Needs permission: System Settings → Privacy & Security → Accessibility, turn on Penguin. Penguin reads the selection; it never presses keys.")
+            copyNote?.stringValue = L.t("İzin gerekiyor: Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik'te Penguin'i aç. Bu izin sadece seçili metni okumak (gerekirse Cmd+C) için.",
+                                        "Needs permission: System Settings → Privacy & Security → Accessibility, turn on Penguin. It's only used to read the selection (or press Cmd+C).")
             copyNote?.textColor = .systemOrange
         } else {
             copyNote?.stringValue = L.t("Fareyle bir metni seçtiğinde panoya kendiliğinden kopyalanır. Şifre alanlarında çalışmaz.",

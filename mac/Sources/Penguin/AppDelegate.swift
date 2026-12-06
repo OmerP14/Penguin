@@ -82,6 +82,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // İlk açılış: kendini tanıt ve Tam Disk Erişimi iste (bir kez).
         if !settings.welcomeShown { openWelcome() }
+
+        // Kendi güncellemesi: açılıştan 15 sn sonra, günde en fazla 1 kez (tek seferlik zamanlayıcı).
+        if settings.autoUpdate, Date().timeIntervalSince(settings.lastUpdateCheck ?? .distantPast) > 20 * 3600 {
+            Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { [weak self] _ in self?.checkForUpdate(manual: false) }
+        }
     }
 
     // ───────────── Ayarlar ─────────────
@@ -91,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let w = SettingsWindow(sprites: window.sprites, settings: settings)
             w.onChange = { [unowned self] new in apply(new) }
             w.onUninstallPenguin = { [unowned self] in uninstallPenguin() }
+            w.onCheckForUpdate = { [unowned self] in checkForUpdate(manual: true) }
             w.onClose = { [unowned self] in DispatchQueue.main.async { self.settingsWindow = nil } }
             settingsWindow = w
         }
@@ -102,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var s = new
         // Konum ve karşılama burada tutulur (pencere açıkken sürüklenmiş olabilir).
         s.welcomeShown = settings.welcomeShown
+        s.lastUpdateCheck = settings.lastUpdateCheck
         if s.rememberPosition { s.positionX = settings.positionX; s.positionY = settings.positionY }
         else { s.positionX = nil; s.positionY = nil }
         let languageChanged = s.language != settings.language
@@ -117,6 +124,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateFeatures()
         if s.rememberPosition { savePosition() }
         updateVisibility()
+    }
+
+    // ───────────── Kendi güncellemesi ─────────────
+
+    private var updating = false
+
+    private func checkForUpdate(manual: Bool) {
+        guard !updating else { return }
+        updating = true
+        SelfUpdate.check { [weak self] release in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.updating = false
+                self.settings.lastUpdateCheck = Date()
+                self.settings.save()
+                if let release { self.askToUpdate(release) }
+                else if manual {
+                    let a = NSAlert()
+                    a.messageText = L.t("Penguin güncel", "Penguin is up to date")
+                    a.informativeText = L.t("Sürüm \(SelfUpdate.currentText) en yenisi.", "Version \(SelfUpdate.currentText) is the latest.")
+                    NSApp.activate(ignoringOtherApps: true)
+                    a.runModal()
+                }
+            }
+        }
+    }
+
+    private func askToUpdate(_ r: SelfUpdate.Release) {
+        let a = NSAlert()
+        a.messageText = L.t("Penguin \(r.versionText) hazır", "Penguin \(r.versionText) is available")
+        var info = L.t("Şu an \(SelfUpdate.currentText) kullanıyorsun. Güncelleyeyim mi? Penguin birkaç saniye kapanıp yeniden açılır.",
+                       "You have \(SelfUpdate.currentText). Update now? Penguin closes and reopens in a few seconds.")
+        let notes = r.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !notes.isEmpty { info += "\n\n" + String(notes.prefix(600)) }
+        a.informativeText = info
+        a.addButton(withTitle: L.t("Güncelle", "Update"))
+        a.addButton(withTitle: L.t("Sonra", "Later"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        brain.setWorking(true)
+        say(L.t("İndiriyorum…", "Downloading…"))
+        SelfUpdate.install(r) { [weak self] error in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let error {
+                    self.brain.setWorking(false)
+                    let e = NSAlert()
+                    e.messageText = L.t("Güncellenemedi", "Update failed")
+                    e.informativeText = error
+                    e.runModal()
+                } else {
+                    NSApp.terminate(nil)   // yenisi birazdan açılır
+                }
+            }
+        }
     }
 
     /// Penguin'in kendi izleri Çöp'e: uygulama, ayar/log klasörü ve macOS'un onun adına tuttukları.

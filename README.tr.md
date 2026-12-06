@@ -7,13 +7,15 @@
 <h1 align="center">Penguin</h1>
 
 <p align="center">
-  Windows masaüstünde, görev çubuğunun üstünde yaşayan küçük bir piksel penguen.<br>
+  Windows'ta ve Mac'te masaüstünde yaşayan küçük bir piksel penguen.<br>
   Ona tıkla: dosyanı bulsun, çöpleri temizlesin, program kaldırsın, cihaz şarjlarını söylesin, güncellemeleri kursun.
 </p>
 
 <p align="center">
   <a href="https://github.com/OmerP14/Penguin/releases/latest"><b>⬇️ Penguin.exe'yi indir</b></a>
-  &nbsp;·&nbsp; Windows 10 / 11 &nbsp;·&nbsp; ~620 KB
+  &nbsp;·&nbsp; Windows 10 / 11 &nbsp;·&nbsp; ~620 KB<br>
+  <a href="https://github.com/OmerP14/Penguin/releases/download/mac-v1.0.0/Penguin-mac.zip"><b>⬇️ Mac için indir</b></a>
+  &nbsp;·&nbsp; macOS 13+ (Apple Silicon ve Intel) &nbsp;·&nbsp; ~1,2 MB
 </p>
 
 ---
@@ -31,6 +33,19 @@
 
 **Gereksinim:** Windows 10 / 11 ve [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 **Kaldırmak için:** Ayarlar › Kurulum › Kaldır ya da Windows Ayarlar › Uygulamalar › Penguin › Kaldır.
+
+## Mac
+
+1. **[Penguin-mac.zip](https://github.com/OmerP14/Penguin/releases/download/mac-v1.0.0/Penguin-mac.zip)** dosyasını indir, aç ve **Penguin.app**'i **Uygulamalar** klasörüne sürükle.
+2. **İlk açılış:** macOS "geliştirici doğrulanamadı" der (Penguin Apple'a noter onayı için gönderilmedi). **Sistem Ayarları › Gizlilik ve Güvenlik**'i aç, aşağı kaydır ve Penguin'in yanındaki **Yine de Aç**'a tıkla. Sadece bir kez gerekir.
+3. Penguen masaüstünde, küçük ikonu menü çubuğunda belirir. İlk açılışta kullanabileceği izinleri anlatır:
+   - **Tam Disk Erişimi** — Temizlik korumalı klasörlerdeki önbellekleri de görebilsin diye (isteğe bağlı).
+   - **Erişilebilirlik** — sadece "Seçtiğim metni kendiliğinden kopyala" için (isteğe bağlı, varsayılan kapalı).
+   - **Otomasyon (Finder)** — sadece App Store uygulaması kaldırırken, Finder Çöp Sepeti'ne taşısın diye sorulur.
+4. **Kendini günceller:** açılışta, günde en fazla bir kez GitHub'da yeni Mac sürümü var mı bakar; varsa kurmadan önce sorar (Ayarlar › Kurulum). İndirilen doğrulanır: Penguin olmalı, beklenen sürüm olmalı ve aynı geliştiricinin imzasını taşımalı.
+
+Mac'te özellikler aynı, Mac'e göre yapılmış: Spotlight araması, `~/Library` önbellekleri ve uygulama artıkları temizliği (Çöp Sepeti'ne), program kaldırma (artıklarıyla birlikte Çöp Sepeti'ne), Razer / Bluetooth / HID cihaz şarjları, macOS güncellemeleri (`softwareupdate`) ve Homebrew paketleri. ~13 MB bellek, uyurken %0 CPU.
+**Kaldırmak için:** Ayarlar › Kurulum › Penguin'i kaldır ya da Penguin.app'i Çöp Sepeti'ne sürükle.
 
 ## Neler yapar
 
@@ -101,4 +116,13 @@ dotnet publish src/Penguin -c Release -r win-x64 --self-contained false -p:Publi
 dotnet run --project src/Penguin
 ```
 
-C# / .NET 10, WinForms (WPF/Electron/WebView yok), NuGet paketi yok. Penguen ve balonlar katmanlı pencere (`UpdateLayeredWindow`) ile çizilir; arayüzler kendi çizimimiz. Ayrıntılı plan ve kurallar: [PLAN.md](PLAN.md).
+**Mac** (Xcode komut satırı araçları, Swift 5.9+):
+
+```
+./mac/build.sh        # → mac/build/Penguin.app
+./mac/package.sh      # → mac/build/Penguin-mac.zip (Release dosyası)
+```
+
+Swift + AppKit, paket yok; evrensel ikili (arm64 + x86_64). Mac sürümleri `mac-vX.Y.Z` etiketiyle yayınlanır, Windows sürümleriyle karışmaz.
+
+Windows: C# / .NET 10, WinForms (WPF/Electron/WebView yok), NuGet paketi yok. Penguen ve balonlar katmanlı pencere (`UpdateLayeredWindow`) ile çizilir; arayüzler kendi çizimimiz. Ayrıntılı plan ve kurallar: [PLAN.md](PLAN.md).
