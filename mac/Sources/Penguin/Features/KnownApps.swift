@@ -1,0 +1,122 @@
+import Foundation
+
+/// Bilinen uygulamalar ve kaldırıldıktan sonra geride bıraktıkları yerler.
+/// Uygulama yüklü DEĞİLSE bu yerler 🟢 (kesin artık) olarak gösterilir.
+/// Yollar `~/Library`'ye göredir; `~/` ile başlayanlar ev klasörüne göredir. Sonda `*` = önek eşleşmesi.
+struct KnownApp {
+    let name: String
+    /// Bunlardan biri yüklü/çalışıyorsa uygulama var sayılır (bundle id önekleri, küçük harf).
+    let bundlePrefixes: [String]
+    /// Ek "yüklü" işaretleri: bu yollardan biri varsa ya da bu komut PATH'te varsa uygulama var sayılır.
+    var installedIfExists: [String] = []
+    var installedIfCommand: [String] = []
+    let paths: [String]
+    /// false → yüklü olmasa da 🟡 (içinde kullanıcı verisi olabilir: oyunlar, kayıtlar).
+    var sure = true
+}
+
+enum KnownApps {
+    static let all: [KnownApp] = [
+        KnownApp(name: "Unity", bundlePrefixes: ["com.unity3d."],
+                 paths: ["Application Support/Unity", "Application Support/UnityHub", "Unity",
+                         "Preferences/com.unity3d.*", "Caches/com.unity3d.*", "Logs/Unity",
+                         "HTTPStorages/com.unity3d.*", "Saved Application State/com.unity3d.*"]),
+        KnownApp(name: "Android Studio", bundlePrefixes: ["com.google.android.studio"],
+                 installedIfCommand: ["studio"],
+                 paths: ["Application Support/Google/AndroidStudio*", "Caches/Google/AndroidStudio*",
+                         "Logs/Google/AndroidStudio*", "Preferences/com.google.android.studio*", "~/.android"]),
+        KnownApp(name: "Zoom", bundlePrefixes: ["us.zoom."],
+                 paths: ["Application Support/zoom.us", "Caches/us.zoom.*", "Preferences/us.zoom.*", "Logs/zoom.us",
+                         "HTTPStorages/us.zoom.*", "WebKit/us.zoom.*", "Saved Application State/us.zoom.*",
+                         "Group Containers/BJ4HAAB9B3.ZoomClient3rd"]),
+        KnownApp(name: "Slack", bundlePrefixes: ["com.tinyspeck.slackmacgap"],
+                 paths: ["Application Support/Slack", "Caches/com.tinyspeck.slackmacgap*", "Containers/com.tinyspeck.slackmacgap*",
+                         "Group Containers/BQR82RBBHL.*", "Preferences/com.tinyspeck.slackmacgap*",
+                         "HTTPStorages/com.tinyspeck.slackmacgap*", "Saved Application State/com.tinyspeck.slackmacgap*"]),
+        KnownApp(name: "Spotify", bundlePrefixes: ["com.spotify."],
+                 paths: ["Application Support/Spotify", "Caches/com.spotify.*", "Preferences/com.spotify.*",
+                         "HTTPStorages/com.spotify.*", "WebKit/com.spotify.*", "Saved Application State/com.spotify.*"]),
+        KnownApp(name: "Discord", bundlePrefixes: ["com.hnc.discord"],
+                 paths: ["Application Support/discord", "Caches/com.hnc.Discord*", "Preferences/com.hnc.Discord*",
+                         "HTTPStorages/com.hnc.Discord*", "Saved Application State/com.hnc.Discord*"]),
+        KnownApp(name: "Steam", bundlePrefixes: ["com.valvesoftware.steam"],
+                 paths: ["Application Support/Steam", "Caches/com.valvesoftware.steam*", "Preferences/com.valvesoftware.steam*",
+                         "HTTPStorages/com.valvesoftware.steam*", "Saved Application State/com.valvesoftware.steam*"],
+                 sure: false),   // içinde yüklü oyunlar ve kayıtlar olabilir
+        KnownApp(name: "Epic Games", bundlePrefixes: ["com.epicgames."],
+                 paths: ["Application Support/Epic", "Caches/com.epicgames.*", "Preferences/com.epicgames.*",
+                         "HTTPStorages/com.epicgames.*", "Saved Application State/com.epicgames.*"], sure: false),
+        KnownApp(name: "Adobe", bundlePrefixes: ["com.adobe."],
+                 paths: ["Application Support/Adobe", "Caches/Adobe", "Caches/com.adobe.*", "Logs/Adobe",
+                         "Preferences/com.adobe.*", "HTTPStorages/com.adobe.*", "Saved Application State/com.adobe.*"]),
+        KnownApp(name: "Microsoft PowerPoint", bundlePrefixes: ["com.microsoft.powerpoint"],
+                 paths: ["Containers/com.microsoft.Powerpoint*", "Preferences/com.microsoft.Powerpoint*",
+                         "Saved Application State/com.microsoft.Powerpoint*", "Application Scripts/com.microsoft.Powerpoint*"]),
+        KnownApp(name: "Microsoft Word", bundlePrefixes: ["com.microsoft.word"],
+                 paths: ["Containers/com.microsoft.Word*", "Preferences/com.microsoft.Word*",
+                         "Saved Application State/com.microsoft.Word*", "Application Scripts/com.microsoft.Word*"]),
+        KnownApp(name: "Microsoft Excel", bundlePrefixes: ["com.microsoft.excel"],
+                 paths: ["Containers/com.microsoft.Excel*", "Preferences/com.microsoft.Excel*",
+                         "Saved Application State/com.microsoft.Excel*", "Application Scripts/com.microsoft.Excel*"]),
+        KnownApp(name: "Microsoft Outlook", bundlePrefixes: ["com.microsoft.outlook"],
+                 paths: ["Containers/com.microsoft.Outlook*", "Preferences/com.microsoft.Outlook*",
+                         "Saved Application State/com.microsoft.Outlook*", "Application Scripts/com.microsoft.Outlook*"]),
+        KnownApp(name: "Microsoft Teams", bundlePrefixes: ["com.microsoft.teams"],
+                 paths: ["Containers/com.microsoft.teams*", "Application Support/Microsoft/Teams", "Caches/com.microsoft.teams*",
+                         "Preferences/com.microsoft.teams*", "Saved Application State/com.microsoft.teams*"]),
+        KnownApp(name: "Webex", bundlePrefixes: ["com.cisco.webex", "com.webex."],
+                 paths: ["HTTPStorages/com.cisco.webex*", "HTTPStorages/com.webex.*", "HTTPStorages/WebEx-PT*",
+                         "WebKit/com.webex.*", "Containers/com.cisco.webex*", "Caches/com.cisco.webex*",
+                         "Preferences/com.cisco.webex*", "Preferences/com.webex.*", "Application Support/WebEx Folder",
+                         "Group Containers/group.com.cisco.webex*"]),
+        KnownApp(name: "WhatsApp", bundlePrefixes: ["net.whatsapp."],
+                 paths: ["Containers/net.whatsapp.*", "Group Containers/group.net.whatsapp.*"], sure: false), // sohbet geçmişi
+        KnownApp(name: "Telegram", bundlePrefixes: ["ru.keepcoder.telegram", "org.telegram."],
+                 paths: ["Containers/ru.keepcoder.Telegram*", "Group Containers/6N38VWS5BX.ru.keepcoder.Telegram",
+                         "Application Support/Telegram Desktop"], sure: false),
+        KnownApp(name: "Postman", bundlePrefixes: ["com.postmanlabs."],
+                 paths: ["Application Support/Postman", "HTTPStorages/com.postmanlabs.*", "Containers/com.postman.*",
+                         "Caches/com.postmanlabs.*", "Preferences/com.postmanlabs.*", "Saved Application State/com.postmanlabs.*"]),
+        KnownApp(name: "Wondershare Filmora", bundlePrefixes: ["com.wondershare."],
+                 paths: ["Application Support/Wondershare*", "HTTPStorages/com.wondershare.*", "WebKit/com.wondershare.*",
+                         "Caches/com.wondershare.*", "Preferences/com.wondershare.*"]),
+        KnownApp(name: "PlayStation Remote Play", bundlePrefixes: ["com.playstation.remoteplay"],
+                 paths: ["HTTPStorages/com.playstation.RemotePlay*", "WebKit/com.playstation.RemotePlay",
+                         "Application Support/com.playstation.RemotePlay", "Preferences/com.playstation.RemotePlay*"]),
+        KnownApp(name: "Java (Oracle)", bundlePrefixes: ["com.oracle.java"],
+                 installedIfExists: ["/Library/Internet Plug-Ins/JavaAppletPlugin.plugin"],
+                 paths: ["Application Support/Oracle", "Application Support/JREInstaller", "Preferences/com.oracle.java*",
+                         "Preferences/com.oracle.javadeployment*", "HTTPStorages/com.oracle.java*", "HTTPStorages/Oracle.MacJREInstaller",
+                         "WebKit/com.oracle.java*", "Caches/com.oracle.java*"]),
+        KnownApp(name: "Focusrite Control", bundlePrefixes: ["com.focusrite."],
+                 paths: ["Application Support/Focusrite", "HTTPStorages/com.focusrite.*", "WebKit/com.focusrite.*",
+                         "Preferences/com.focusrite.*", "Caches/com.focusrite.*"]),
+        KnownApp(name: "FileMaker", bundlePrefixes: ["com.filemaker."],
+                 paths: ["HTTPStorages/com.filemaker.*", "WebKit/com.filemaker.*", "Preferences/com.filemaker.*",
+                         "Application Support/FileMaker", "Caches/com.filemaker.*"]),
+        KnownApp(name: "Sublime Text", bundlePrefixes: ["com.sublimetext."],
+                 installedIfCommand: ["subl"],
+                 paths: ["Application Support/Sublime Text*", "HTTPStorages/com.sublimetext.*", "Preferences/com.sublimetext.*",
+                         "Caches/com.sublimetext.*", "Saved Application State/com.sublimetext.*"]),
+        KnownApp(name: "Cursor", bundlePrefixes: ["com.todesktop.230313mzl4w4u92"],
+                 installedIfCommand: ["cursor"],
+                 paths: ["Application Support/Cursor", "HTTPStorages/com.todesktop.230313mzl4w4u92*",
+                         "Caches/com.todesktop.230313mzl4w4u92*", "Preferences/com.todesktop.230313mzl4w4u92*",
+                         "Saved Application State/com.todesktop.230313mzl4w4u92*", "~/.cursor"]),
+        KnownApp(name: "CleanMyMac", bundlePrefixes: ["com.macpaw.cleanmymac"],
+                 paths: ["Group Containers/S8EX82NJP6.com.macpaw.*", "Containers/com.macpaw.CleanMyMac*",
+                         "Application Support/CleanMyMac*", "Caches/com.macpaw.CleanMyMac*", "Preferences/com.macpaw.CleanMyMac*"]),
+        KnownApp(name: "GitKraken", bundlePrefixes: ["com.axosoft.gitkraken"],
+                 installedIfCommand: ["gk"],
+                 paths: ["Application Support/GitKraken", "Caches/com.axosoft.gitkraken*",
+                         "Preferences/com.axosoft.gitkraken*", "~/.gitkraken"]),
+        KnownApp(name: "Docker", bundlePrefixes: ["com.docker."],
+                 installedIfCommand: ["docker"],
+                 paths: ["Containers/com.docker.docker", "Group Containers/group.com.docker", "Application Support/Docker Desktop",
+                         "Caches/com.docker.docker", "Preferences/com.docker.docker*", "Saved Application State/com.electron.docker-frontend*"]),
+        KnownApp(name: "Visual Studio Code", bundlePrefixes: ["com.microsoft.vscode"],
+                 installedIfCommand: ["code"],
+                 paths: ["Application Support/Code", "Caches/com.microsoft.VSCode*", "Preferences/com.microsoft.VSCode*",
+                         "HTTPStorages/com.microsoft.VSCode*", "Saved Application State/com.microsoft.VSCode*", "~/.vscode"]),
+    ]
+}
