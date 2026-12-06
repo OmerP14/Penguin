@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let fullScreen = FullScreenWatcher()
     private var searchWindow: SearchWindow?
     private var cleanerWindow: CleanerWindow?
+    private var welcomeWindow: WelcomeWindow?
+    private var settings = Settings.load()
 
     /// Penguen şu an çalışıyor mu (görünür ve gizlenmemiş). Değilse tüm timer'lar durur.
     private var running = false
@@ -47,6 +49,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         fullScreen.check()
         updateVisibility()
+
+        // İlk açılış: kendini tanıt ve Tam Disk Erişimi iste (bir kez).
+        if !settings.welcomeShown { openWelcome() }
+    }
+
+    private func openWelcome() {
+        let w = WelcomeWindow(sprites: window.sprites)
+        w.onClose = { [unowned self] in
+            settings.welcomeShown = true
+            settings.save()
+            DispatchQueue.main.async { self.welcomeWindow = nil }
+        }
+        welcomeWindow = w
+        w.show()
     }
 
     // ───────────── Pencereler ─────────────
