@@ -4,6 +4,8 @@ import AppKit
 /// internete yalnızca "Güncellemeleri kontrol et" ve onaylanan "Güncelle" ile çıkılır.
 final class UpdatesWindow: NSWindowController, NSWindowDelegate {
     var onWorking: ((Bool) -> Void)?
+    /// Penguen konuşma balonu.
+    var onSay: ((String) -> Void)?
     var onClose: (() -> Void)?
 
     private let sprites: Sprites
@@ -242,6 +244,11 @@ final class UpdatesWindow: NSWindowController, NSWindowDelegate {
             setBusy(false, "")
             showMac(mac)
             if hasBrew { showBrew(brew) }
+            let count = (mac?.count ?? 0) + (brew?.filter(\.requested).count ?? 0)
+            if mac != nil && (!hasBrew || brew != nil) {
+                onSay?(count == 0 ? L.t("✅ Her şey güncel!", "✅ Everything's up to date!")
+                                  : L.t("🔄 \(count) güncelleme buldum.", "🔄 Found \(count) updates."))
+            }
             let time = DateFormatter()
             time.locale = L.locale
             time.dateFormat = "HH:mm"
@@ -428,6 +435,7 @@ final class UpdatesWindow: NSWindowController, NSWindowDelegate {
                         : L.t("\(ok) paket güncellendi, \(failed) paket güncellenemedi (satırın üstüne gel).",
                               "\(ok) updated, \(failed) failed (hover the row for details)."))
                 self.updateUpgradeButton()
+                if ok > 0 { self.onSay?(L.t("🔄 \(ok) paketi güncelledim!", "🔄 Updated \(ok) packages!")) }
             }
         }
     }

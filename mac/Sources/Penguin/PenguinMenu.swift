@@ -13,6 +13,9 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
     var onOpenDevices: (() -> Void)?
     var onOpenUpdates: (() -> Void)?
     var onOpenUninstall: (() -> Void)?
+    var onOpenSettings: (() -> Void)?
+    /// "Penguin'i yerine getir": kaydedilmiş yer silinsin.
+    var onResetPosition: (() -> Void)?
     /// Kullanıcı "Gizle" dedi.
     var onSetHidden: ((Bool) -> Void)?
     private(set) var userHidden = false
@@ -42,7 +45,7 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
         add(menu, L.t("Program kaldır", "Uninstall apps"), "trash", #selector(openUninstall))
         add(menu, L.t("Cihaz şarjları", "Device batteries"), "battery.75percent", #selector(openDevices))
         add(menu, L.t("Güncellemeler", "Updates"), "arrow.triangle.2.circlepath", #selector(openUpdates))
-        add(menu, L.t("Ayarlar", "Settings"), "gearshape", nil)
+        add(menu, L.t("Ayarlar", "Settings"), "gearshape", #selector(openSettings))
         menu.addItem(.separator())
         add(menu, L.t("Gizle", "Hide"), "eye.slash", #selector(hide))
         add(menu, L.t("Çıkış", "Quit"), "power", #selector(quit))
@@ -74,6 +77,9 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
         let reset = NSMenuItem(title: L.t("Penguin'i yerine getir", "Bring Penguin back"), action: #selector(resetPosition), keyEquivalent: "")
         reset.target = self
         menu.addItem(reset)
+        let settingsItem = NSMenuItem(title: L.t("Ayarlar…", "Settings…"), action: #selector(openSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
         menu.addItem(.separator())
         let quitItem = NSMenuItem(title: L.t("Çıkış", "Quit"), action: #selector(quit), keyEquivalent: "q")
         quitItem.target = self
@@ -93,11 +99,18 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
     @objc private func openDevices() { onOpenDevices?() }
     @objc private func openUpdates() { onOpenUpdates?() }
     @objc private func openUninstall() { onOpenUninstall?() }
+    @objc private func openSettings() { onOpenSettings?() }
     @objc private func hide() { setHidden(true) }
     @objc private func toggleHidden() { setHidden(!userHidden) }
 
+    /// Dil değişince menü çubuğu menüsünü yeni dilde kur.
+    func rebuildStatusMenu() {
+        statusItem.menu = makeStatusMenu()
+    }
+
     @objc private func resetPosition() {
         window.moveToDefaultPlace()
+        onResetPosition?()
         setHidden(false)
     }
 

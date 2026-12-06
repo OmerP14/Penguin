@@ -3,6 +3,8 @@ import AppKit
 /// "Program kaldır" penceresi: uygulamalar (son açılma, boyut), arama, sıralama, onaylı kaldırma.
 final class UninstallWindow: NSWindowController, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     var onWorking: ((Bool) -> Void)?
+    /// Penguen konuşma balonu.
+    var onSay: ((String) -> Void)?
     var onClose: (() -> Void)?
 
     private let sprites: Sprites
@@ -307,6 +309,9 @@ final class UninstallWindow: NSWindowController, NSWindowDelegate, NSTableViewDa
                     text += L.t(" \(r.skipped) öğe güvenlik için atlandı (log'da).", " \(r.skipped) items skipped for safety (see log).")
                 }
                 self.setBusy(false, text)
+                self.onSay?(r.freed > 0
+                    ? L.t("👋 \(e.name) gitti, artıkları da (\(Fmt.size(r.freed))).", "👋 \(e.name) is gone, leftovers too (\(Fmt.size(r.freed))).")
+                    : L.t("👋 \(e.name) gitti.", "👋 \(e.name) is gone."))
             }
         }
     }

@@ -12,9 +12,8 @@ final class PenguinWindow: NSPanel {
     var onDragStart: (() -> Void)?
     var onDragEnd: (() -> Void)?
 
-    init(sprites: Sprites) {
+    init(sprites: Sprites, size: CGFloat) {
         self.sprites = sprites
-        let size = sprites.size
         penguinView = PenguinView(frame: NSRect(x: 0, y: 0, width: size, height: size))
 
         super.init(contentRect: NSRect(x: 0, y: 0, width: size, height: size),
@@ -42,6 +41,44 @@ final class PenguinWindow: NSPanel {
     override var canBecomeMain: Bool { false }
 
     func show() { orderFrontRegardless() }
+
+    /// Boyu değiştirir; alt-orta noktası yerinde kalır (penguen olduğu yerde büyür/küçülür).
+    func setPenguinSize(_ size: CGFloat) {
+        guard size != frame.width else { return }
+        let f = frame
+        setFrame(NSRect(x: f.midX - size / 2, y: f.minY, width: size, height: size), display: true)
+        keepOnScreen()
+    }
+
+    /// Pencerelerin üstünde mi, arkasında mı.
+    func setAlwaysOnTop(_ onTop: Bool) {
+        level = onTop ? .floating : .normal
+    }
+
+    /// Tam ekranda gizlenme kapalıysa penguen tam ekran masaüstlerine de katılır.
+    func setHideInFullscreen(_ hide: Bool) {
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, hide ? .fullScreenNone : .fullScreenAuxiliary]
+    }
+
+    /// Kaydedilmiş yere koyar; o yer artık hiçbir ekranda değilse (ekran çıkarıldı) varsayılan yere.
+    func place(at origin: NSPoint?) {
+        guard let origin else { moveToDefaultPlace(); return }
+        let rect = NSRect(origin: origin, size: frame.size)
+        if NSScreen.screens.contains(where: { $0.frame.intersects(rect.insetBy(dx: rect.width / 3, dy: rect.height / 3)) }) {
+            setFrameOrigin(origin)
+        } else {
+            moveToDefaultPlace()
+        }
+    }
+
+    /// Ekran dışına taşmışsa içeri al.
+    private func keepOnScreen() {
+        guard let area = (screen ?? NSScreen.main)?.visibleFrame else { return }
+        var o = frame.origin
+        o.x = min(max(o.x, area.minX), area.maxX - frame.width)
+        o.y = min(max(o.y, area.minY), area.maxY - frame.height)
+        setFrameOrigin(o)
+    }
 
     /// Bir kare gösterir. Çizim yok: hazır resim katmana verilir, GPU ölçekler (piksel bozulmaz).
     func draw(_ image: CGImage) {

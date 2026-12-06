@@ -6,6 +6,8 @@ import AppKit
 final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate {
     private let sprites: Sprites
     var onWorking: ((Bool) -> Void)?
+    /// Penguen konuşma balonu.
+    var onSay: ((String) -> Void)?
     var onClose: (() -> Void)?
 
     private final class GroupNode {
@@ -345,6 +347,9 @@ final class CleanerWindow: NSWindowController, NSWindowDelegate, NSOutlineViewDa
                     text += L.t(" \(result.skipped.count) öğe atlandı (log.txt'de).", " \(result.skipped.count) skipped (see log.txt).")
                 }
                 note.stringValue = text
+                if result.freed > 0 {
+                    onSay?(L.t("✨ \(Fmt.size(result.freed)) yer açtım!", "✨ Freed \(Fmt.size(result.freed))!"))
+                }
                 lastResultShown = true
                 if !result.skipped.isEmpty { showSkipped(result) }
                 startScan()

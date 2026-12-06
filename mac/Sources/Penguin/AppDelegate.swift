@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var devicesWindow: DevicesWindow?
     private var updatesWindow: UpdatesWindow?
     private var uninstallWindow: UninstallWindow?
+    private var settingsWindow: SettingsWindow?
+    private var bubble: SpeechBubble?
     private var settings = Settings.load()
 
     /// Penguen şu an çalışıyor mu (görünür ve gizlenmemiş). Değilse tüm timer'lar durur.
@@ -25,7 +27,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        window = PenguinWindow(sprites: sprites)
+        L.apply(settings.language)
+        window = PenguinWindow(sprites: sprites, size: settings.penguinPoints)
+        window.setAlwaysOnTop(settings.alwaysOnTop)
+        window.setHideInFullscreen(settings.hideInFullscreen)
+        if settings.rememberPosition, let x = settings.positionX, let y = settings.positionY {
+            window.place(at: NSPoint(x: x, y: y))
+        }
         brain = PenguinBrain(window: window)
         menu = PenguinMenu(window: window)
 
@@ -34,13 +42,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.popUp()
         }
         window.onDragStart = { [unowned self] in brain.interrupt() }
-        window.onDragEnd = { [unowned self] in brain.onDragEnd() }
+        window.onDragEnd = { [unowned self] in
+            brain.onDragEnd()
+            savePosition()
+        }
         menu.onSetHidden = { [unowned self] _ in updateVisibility() }
         menu.onOpenSearch = { [unowned self] in openSearch() }
         menu.onOpenCleaner = { [unowned self] in openCleaner() }
         menu.onOpenDevices = { [unowned self] in openDevices() }
         menu.onOpenUpdates = { [unowned self] in openUpdates() }
         menu.onOpenUninstall = { [unowned self] in openUninstall() }
+        menu.onOpenSettings = { [unowned self] in openSettings() }
+        menu.onResetPosition = { [unowned self] in
+            settings.positionX = nil
+            settings.positionY = nil
+            settings.save()
+        }
 
         // Tam ekran uygulama (oyun, video…) açılınca penguen tamamen durur (CPU %0).
         // Görünmez olmayı macOS anında yapar (.fullScreenNone); bu izleyici timer'ları durdurur.
@@ -60,11 +77,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !settings.welcomeShown { openWelcome() }
     }
 
+    // ───────────── Ayarlar ─────────────
+
+    private func openSettings() {
+        if settingsWindow == nil {
+            let w = SettingsWindow(sprites: window.sprites, settings: settings)
+            w.onChange = { [unowned self] new in apply(new) }
+            w.onClose = { [unowned self] in DispatchQueue.main.async { self.settingsWindow = nil } }
+            settingsWindow = w
+        }
+        settingsWindow?.show()
+    }
+
+    /// Ayarlar penceresinden gelen değişikliği uygula ve kaydet.
+    private func apply(_ new: Settings) {
+        var s = new
+        // Konum ve karşılama burada tutulur (pencere açıkken sürüklenmiş olabilir).
+        s.welcomeShown = settings.welcomeShown
+        if s.rememberPosition { s.positionX = settings.positionX; s.positionY = settings.positionY }
+        else { s.positionX = nil; s.positionY = nil }
+        let languageChanged = s.language != settings.language
+        settings = s
+        settings.save()
+
+        L.apply(s.language)
+        if languageChanged { menu.rebuildStatusMenu() }
+        window.setPenguinSize(s.penguinPoints)
+        window.setAlwaysOnTop(s.alwaysOnTop)
+        window.setHideInFullscreen(s.hideInFullscreen)
+        if !s.speechBubbles { bubble?.dismiss() }
+        if s.rememberPosition { savePosition() }
+        updateVisibility()
+    }
+
+    private func savePosition() {
+        guard settings.rememberPosition else { return }
+        settings.positionX = window.frame.origin.x
+        settings.positionY = window.frame.origin.y
+        settings.save()
+    }
+
+    /// Penguen bir şey söyler (ayar açıksa ve penguen görünürse).
+    func say(_ text: String) {
+        guard settings.speechBubbles, window.isVisible else { return }
+        bubble?.dismiss()
+        let b = SpeechBubble()
+        b.onDismiss = { [weak self, weak b] in
+            DispatchQueue.main.async { if let self, self.bubble === b { self.bubble = nil } }
+        }
+        bubble = b
+        b.say(text, above: window)
+    }
+
     private func openWelcome() {
         let w = WelcomeWindow(sprites: window.sprites)
         w.onClose = { [unowned self] in
             settings.welcomeShown = true
             settings.save()
+            say(L.t("Merhaba! Bir şey lazım olursa bana tıkla.", "Hi! Click me whenever you need something."))
             DispatchQueue.main.async { self.welcomeWindow = nil }
         }
         welcomeWindow = w
@@ -91,6 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func openCleaner() {
         if cleanerWindow == nil {
             let w = CleanerWindow(sprites: window.sprites)
+            w.onSay = { [unowned self] text in say(text) }
             w.onWorking = { [unowned self] busy in brain.setWorking(busy) }
             w.onClose = { [unowned self] in DispatchQueue.main.async { self.cleanerWindow = nil } }
             cleanerWindow = w
@@ -113,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func openUninstall() {
         if uninstallWindow == nil {
             let w = UninstallWindow(sprites: window.sprites)
+            w.onSay = { [unowned self] text in say(text) }
             w.onWorking = { [unowned self] busy in brain.setWorking(busy) }
             w.onClose = { [unowned self] in DispatchQueue.main.async { self.uninstallWindow = nil } }
             uninstallWindow = w
@@ -124,6 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func openUpdates() {
         if updatesWindow == nil {
             let w = UpdatesWindow(sprites: window.sprites)
+            w.onSay = { [unowned self] text in say(text) }
             w.onWorking = { [unowned self] busy in brain.setWorking(busy) }
             w.onClose = { [unowned self] in DispatchQueue.main.async { self.updatesWindow = nil } }
             updatesWindow = w
@@ -133,7 +206,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Gizle/Göster ve tam ekran durumuna göre pencereyi göster/sakla.
     private func updateVisibility() {
-        let visible = !menu.userHidden && !fullScreen.isFullScreen
+        let visible = !menu.userHidden && !(settings.hideInFullscreen && fullScreen.isFullScreen)
+        if !visible { bubble?.dismiss() }
         if visible { window.show() } else { window.orderOut(nil) }
         updateRunning()
     }

@@ -1,10 +1,46 @@
 import Foundation
 
-/// ~/Library/Application Support/Penguin/settings.json — ayarlar (Aşama M8'de genişler).
-/// Okunamazsa / bozuksa varsayılanlarla devam edilir. Yazarken sembolik bağlantıya yazılmaz.
+/// ~/Library/Application Support/Penguin/settings.json — kullanıcı ayarları.
+/// Okunamazsa / bozuksa varsayılanlarla devam edilir; eksik alanlar varsayılanını alır
+/// (eski sürümün dosyası yeni sürümde de okunur). Yazarken sembolik bağlantıya yazılmaz.
 struct Settings: Codable {
     /// İlk açılış karşılaması (izinler) gösterildi mi?
     var welcomeShown = false
+    /// Arayüz dili: "auto" (macOS diline göre), "tr", "en".
+    var language = "auto"
+    /// Bir iş bitince küçük konuşma balonu.
+    var speechBubbles = true
+    /// 1 küçük, 2 orta, 3 büyük.
+    var penguinSize = 2
+    /// Sürüklendiği yeri hatırla (pencerenin sol alt köşesi, ekran koordinatı).
+    var rememberPosition = true
+    var positionX: Double?
+    var positionY: Double?
+    /// Pencerelerin üstünde dursun (kapalıysa pencerelerin arkasında kalır).
+    var alwaysOnTop = true
+    /// Tam ekran video / oyunlarda gizlen ve tamamen dur.
+    var hideInFullscreen = true
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = Settings()
+        welcomeShown = (try? c.decodeIfPresent(Bool.self, forKey: .welcomeShown)) ?? nil ?? d.welcomeShown
+        language = (try? c.decodeIfPresent(String.self, forKey: .language)) ?? nil ?? d.language
+        speechBubbles = (try? c.decodeIfPresent(Bool.self, forKey: .speechBubbles)) ?? nil ?? d.speechBubbles
+        penguinSize = (try? c.decodeIfPresent(Int.self, forKey: .penguinSize)) ?? nil ?? d.penguinSize
+        rememberPosition = (try? c.decodeIfPresent(Bool.self, forKey: .rememberPosition)) ?? nil ?? d.rememberPosition
+        positionX = (try? c.decodeIfPresent(Double.self, forKey: .positionX)) ?? nil
+        positionY = (try? c.decodeIfPresent(Double.self, forKey: .positionY)) ?? nil
+        alwaysOnTop = (try? c.decodeIfPresent(Bool.self, forKey: .alwaysOnTop)) ?? nil ?? d.alwaysOnTop
+        hideInFullscreen = (try? c.decodeIfPresent(Bool.self, forKey: .hideInFullscreen)) ?? nil ?? d.hideInFullscreen
+        if !["auto", "tr", "en"].contains(language) { language = "auto" }
+        penguinSize = min(3, max(1, penguinSize))
+    }
+
+    /// Penguenin ekrandaki boyu (nokta).
+    var penguinPoints: CGFloat { [60, 80, 112][penguinSize - 1] }
 
     static var path: String { Log.directory + "/settings.json" }
 
