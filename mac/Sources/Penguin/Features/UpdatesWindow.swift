@@ -18,6 +18,9 @@ final class UpdatesWindow: NSWindowController, NSWindowDelegate {
     private let brewBox = NSStackView()
     private let depsToggle = NSButton()
     private var depRows: [PackageRow] = []
+    private var mineRows: [PackageRow] = []
+    private let mineAll = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    private let depsAll = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private var rows: [PackageRow] = []
 
     private var busy = false
@@ -287,6 +290,7 @@ final class UpdatesWindow: NSWindowController, NSWindowDelegate {
     private func showBrew(_ list: [Updates.BrewPackage]?) {
         rows = []
         depRows = []
+        mineRows = []
         guard let list else {
             setHint(brewBox, L.t("Homebrew kontrol edilemedi. İnternet bağlantını kontrol et.", "Couldn't check Homebrew. Check your internet connection."), color: .systemOrange)
             return
@@ -297,9 +301,18 @@ final class UpdatesWindow: NSWindowController, NSWindowDelegate {
         }
         brewBox.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let mine = list.filter(\.requested), deps = list.filter { !$0.requested }
+        for b in [mineAll, depsAll] {
+            b.title = L.t("Tümünü seç", "Select all")
+            b.allowsMixedState = true
+            b.target = self
+            b.action = #selector(toggleGroup(_:))
+            b.font = .systemFont(ofSize: 12)
+        }
+        if mine.count > 1 { brewBox.addArrangedSubview(mineAll) }
         for p in mine {
             let r = PackageRow(p, checked: true) { [weak self] in self?.updateUpgradeButton() }
             rows.append(r)
+            mineRows.append(r)
             brewBox.addArrangedSubview(r)
             r.widthAnchor.constraint(equalTo: brewBox.widthAnchor).isActive = true
         }
@@ -318,7 +331,12 @@ final class UpdatesWindow: NSWindowController, NSWindowDelegate {
                 "Parts other packages need. The ones required are updated along with the packages above; unchecked by default."))
             hint.font = .systemFont(ofSize: 11)
             hint.textColor = .tertiaryLabelColor
-            brewBox.addArrangedSubview(depsToggle)
+            let spacer = NSView()
+            spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+            let depsHeader = NSStackView(views: [depsToggle, spacer, depsAll])
+            depsHeader.orientation = .horizontal
+            brewBox.addArrangedSubview(depsHeader)
+            depsHeader.widthAnchor.constraint(equalTo: brewBox.widthAnchor).isActive = true
             brewBox.addArrangedSubview(hint)
             hint.widthAnchor.constraint(equalTo: brewBox.widthAnchor).isActive = true
             for p in deps {
@@ -341,7 +359,28 @@ final class UpdatesWindow: NSWindowController, NSWindowDelegate {
         depRows.forEach { $0.isHidden = !open }
     }
 
+    /// "Tümünü seç": karışıkken tıklanınca hepsini seçer; seçiliyken tıklanınca hepsini kaldırır.
+    @objc private func toggleGroup(_ sender: NSButton) {
+        if sender.state == .mixed { sender.state = .on }
+        let group = sender === mineAll ? mineRows : depRows
+        group.forEach { $0.setChecked(sender.state == .on) }
+        if sender === depsAll, sender.state == .on, depsToggle.state == .off {
+            depsToggle.state = .on   // seçilenleri görsün diye listeyi aç
+            toggleDeps()
+        }
+        updateUpgradeButton()
+    }
+
+    private func syncGroupBox(_ box: NSButton, _ group: [PackageRow]) {
+        let open = group.filter(\.isEditableRow)
+        let on = open.filter(\.isChecked).count
+        box.state = on == 0 ? .off : on == open.count ? .on : .mixed
+        box.isEnabled = !busy && !open.isEmpty
+    }
+
     private func updateUpgradeButton() {
+        syncGroupBox(mineAll, mineRows)
+        syncGroupBox(depsAll, depRows)
         let n = rows.filter(\.isChecked).count
         upgradeButton.isHidden = rows.isEmpty
         upgradeButton.isEnabled = n > 0 && !busy
@@ -487,6 +526,11 @@ private final class PackageRow: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     func setEditable(_ e: Bool) { box.isEnabled = e && !finished }
+
+    /// Henüz güncellenmemiş (seçimi değiştirilebilir) satır.
+    var isEditableRow: Bool { !finished }
+
+    func setChecked(_ on: Bool) { if !finished { box.state = on ? .on : .off } }
 
     func setState(_ s: State) {
         spinner.stopAnimation(nil)
