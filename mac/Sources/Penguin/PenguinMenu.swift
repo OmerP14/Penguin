@@ -7,6 +7,8 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let showHideItem = NSMenuItem()
 
+    /// Menüden "Dosya bul" seçildi.
+    var onOpenSearch: (() -> Void)?
     /// Kullanıcı "Gizle" dedi.
     var onSetHidden: ((Bool) -> Void)?
     private(set) var userHidden = false
@@ -31,15 +33,15 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
     func popUp() {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        add(menu, "Dosya bul", "magnifyingglass", nil)
-        add(menu, "Temizlik", "sparkles", nil)
-        add(menu, "Program kaldır", "trash", nil)
-        add(menu, "Cihaz şarjları", "battery.75percent", nil)
-        add(menu, "Güncellemeler", "arrow.triangle.2.circlepath", nil)
-        add(menu, "Ayarlar", "gearshape", nil)
+        add(menu, L.t("Dosya bul", "Find files"), "magnifyingglass", #selector(openSearch))
+        add(menu, L.t("Temizlik", "Cleanup"), "sparkles", nil)
+        add(menu, L.t("Program kaldır", "Uninstall apps"), "trash", nil)
+        add(menu, L.t("Cihaz şarjları", "Device batteries"), "battery.75percent", nil)
+        add(menu, L.t("Güncellemeler", "Updates"), "arrow.triangle.2.circlepath", nil)
+        add(menu, L.t("Ayarlar", "Settings"), "gearshape", nil)
         menu.addItem(.separator())
-        add(menu, "Gizle", "eye.slash", #selector(hide))
-        add(menu, "Çıkış", "power", #selector(quit))
+        add(menu, L.t("Gizle", "Hide"), "eye.slash", #selector(hide))
+        add(menu, L.t("Çıkış", "Quit"), "power", #selector(quit))
 
         // Penguenin üstünde açılır; dışarı tıklayınca kendiliğinden kapanır.
         // Verilen nokta menünün SOL ÜST köşesidir → menü yüksekliği kadar yukarıdan başlat ki
@@ -65,11 +67,11 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
         showHideItem.action = #selector(toggleHidden)
         showHideItem.target = self
         menu.addItem(showHideItem)
-        let reset = NSMenuItem(title: "Penguin'i yerine getir", action: #selector(resetPosition), keyEquivalent: "")
+        let reset = NSMenuItem(title: L.t("Penguin'i yerine getir", "Bring Penguin back"), action: #selector(resetPosition), keyEquivalent: "")
         reset.target = self
         menu.addItem(reset)
         menu.addItem(.separator())
-        let quitItem = NSMenuItem(title: "Çıkış", action: #selector(quit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: L.t("Çıkış", "Quit"), action: #selector(quit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
         menu.delegate = self
@@ -77,11 +79,12 @@ final class PenguinMenu: NSObject, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
-        showHideItem.title = userHidden ? "Göster" : "Gizle"
+        showHideItem.title = userHidden ? L.t("Göster", "Show") : L.t("Gizle", "Hide")
     }
 
     // ───────────── Eylemler ─────────────
 
+    @objc private func openSearch() { onOpenSearch?() }
     @objc private func hide() { setHidden(true) }
     @objc private func toggleHidden() { setHidden(!userHidden) }
 

@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var brain: PenguinBrain!
     private var menu: PenguinMenu!
     private let fullScreen = FullScreenWatcher()
+    private var searchWindow: SearchWindow?
 
     /// Penguen şu an çalışıyor mu (görünür ve gizlenmemiş). Değilse tüm timer'lar durur.
     private var running = false
@@ -29,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.onDragStart = { [unowned self] in brain.interrupt() }
         window.onDragEnd = { [unowned self] in brain.onDragEnd() }
         menu.onSetHidden = { [unowned self] _ in updateVisibility() }
+        menu.onOpenSearch = { [unowned self] in openSearch() }
 
         // Tam ekran uygulama (oyun, video…) açılınca penguen tamamen durur (CPU %0).
         // Görünmez olmayı macOS anında yapar (.fullScreenNone); bu izleyici timer'ları durdurur.
@@ -43,6 +45,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         fullScreen.check()
         updateVisibility()
+    }
+
+    // ───────────── Pencereler ─────────────
+
+    /// Tek arama penceresi; kapanınca bırakılır.
+    private func openSearch() {
+        if searchWindow == nil {
+            let w = SearchWindow(sprites: window.sprites)
+            w.onWorking = { [unowned self] busy in brain.setWorking(busy) }
+            w.onClose = { [unowned self] in
+                // Pencere kapanma olayı bitince bırak.
+                DispatchQueue.main.async { self.searchWindow = nil }
+            }
+            searchWindow = w
+        }
+        searchWindow?.show()
     }
 
     /// Gizle/Göster ve tam ekran durumuna göre pencereyi göster/sakla.
