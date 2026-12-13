@@ -56,6 +56,12 @@ internal sealed class ScreenshotCopier : IDisposable
                 };
                 w.Created += OnCreated;
                 w.Renamed += (s, e) => OnCreated(s, e);
+                // İzleyici bozulursa (uyku/uyanma, OneDrive klasörü, tampon taşması) sessizce ölmesin: yeniden kur.
+                w.Error += (_, _) =>
+                {
+                    try { _ui.BeginInvoke(() => { if (_enabled) { Stop(); Start(); } }); }
+                    catch { }
+                };
                 w.EnableRaisingEvents = true;
                 _watchers.Add(w);
             }
@@ -76,32 +82,81 @@ internal sealed class ScreenshotCopier : IDisposable
     // Thread havuzunda çalışır.
     private void OnCreated(object? sender, FileSystemEventArgs e)
     {
-        if (!ImageExt.Contains(Path.GetExtension(e.FullPath)))
+        string ext = Path.GetExtension(e.FullPath);
+        if (!ImageExt.Contains(ext))
             return;
 
-        // Dosya henüz yazılıyor olabilir: kısa aralıklarla birkaç kez dene.
-        byte[]? data = null;
-        for (int i = 0; i < 20 && data == null; i++)
-        {
-            try
-            {
-                Thread.Sleep(100);
-                using var fs = new FileStream(e.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                if (fs.Length == 0) continue;
-                data = new byte[fs.Length];
-                fs.ReadExactly(data);
-            }
-            catch (IOException) { data = null; }
-            catch { return; }
-        }
-        if (data == null)
-            return;
-
+        // Aynı dosya için Created + Renamed gelebilir: tek sefer işle.
+        lock (_inFlight)
+            if (!_inFlight.Add(e.FullPath)) return;
         try
         {
-            _ui.BeginInvoke(() => SetClipboard(data));
+            byte[]? data = ReadWhenComplete(e.FullPath, ext);
+            if (data == null)
+                return;
+            try { _ui.BeginInvoke(() => SetClipboard(data)); }
+            catch { /* uygulama kapanıyor */ }
         }
-        catch { /* uygulama kapanıyor */ }
+        finally
+        {
+            lock (_inFlight) _inFlight.Remove(e.FullPath);
+        }
+    }
+
+    private readonly HashSet<string> _inFlight = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Dosya TAMAMEN yazılana kadar bekler (en çok ~15 sn). Eskiden ilk okunabilen anda okunuyordu;
+    /// Windows dosyayı hâlâ yazarken okununca görüntünün alt yarısı gri çıkıyordu.
+    /// Tamam sayılması için: yazan program dosyayı bırakmış olmalı (paylaşımsız açılabiliyor),
+    /// boyut iki okuma arasında değişmemeli ve dosya kendi bitiş işaretiyle bitmeli (PNG: IEND, JPEG: FFD9).
+    /// </summary>
+    private static byte[]? ReadWhenComplete(string path, string ext)
+    {
+        long lastLen = -1;
+        for (int i = 0; i < 60; i++)
+        {
+            Thread.Sleep(i < 10 ? 150 : 300);
+            try
+            {
+                // FileShare.Read: başka biri dosyaya hâlâ yazıyorsa açılamaz → IOException → bekle.
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                long len = fs.Length;
+                if (len == 0 || len != lastLen) { lastLen = len; continue; }
+                var data = new byte[len];
+                fs.ReadExactly(data);
+                if (IsComplete(data, ext))
+                    return data;
+            }
+            catch (FileNotFoundException) { return null; }      // geçici dosyaydı, silindi/yeniden adlandırıldı
+            catch (DirectoryNotFoundException) { return null; }
+            catch (IOException) { /* hâlâ yazılıyor */ }
+            catch (UnauthorizedAccessException) { /* kilitli */ }
+            catch { return null; }
+        }
+        return null; // tamamlanmadı: yarım görüntüyü panoya koymaktansa hiç koyma
+    }
+
+    private static bool IsComplete(byte[] d, string ext)
+    {
+        if (ext.Equals(".png", StringComparison.OrdinalIgnoreCase))
+        {
+            // PNG her zaman "IEND" parçası + 4 bayt CRC ile biter.
+            return d.Length > 12 && d[^8] == (byte)'I' && d[^7] == (byte)'E' && d[^6] == (byte)'N' && d[^5] == (byte)'D';
+        }
+        if (ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) || ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+        {
+            // JPEG FF D9 ile biter (sonda birkaç dolgu baytı olabilir).
+            for (int i = d.Length - 1; i >= Math.Max(1, d.Length - 64); i--)
+                if (d[i - 1] == 0xFF && d[i] == 0xD9) return true;
+            return false;
+        }
+        if (ext.Equals(".bmp", StringComparison.OrdinalIgnoreCase))
+        {
+            // BMP başlığında dosya boyutu yazar.
+            return d.Length >= 6 && BitConverter.ToUInt32(d, 2) <= d.Length;
+        }
+        return true;
     }
 
     private void SetClipboard(byte[] data)
@@ -109,11 +164,18 @@ internal sealed class ScreenshotCopier : IDisposable
         try
         {
             using var ms = new MemoryStream(data);
-            using var img = Image.FromStream(ms);
-            Clipboard.SetImage(img); // pano kendi kopyasını alır
+            using var img = Image.FromStream(ms, useEmbeddedColorManagement: false, validateImageData: true);
+            using var bmp = new Bitmap(img); // akıştan bağımsız tam kopya
+            var obj = new DataObject();
+            obj.SetImage(bmp);
+            // Çoğu modern uygulama (tarayıcı, Discord, Office) PNG biçimini tercih eder: kayıpsız ve şeffaflıklı.
+            if (data.Length > 8 && data[0] == 0x89 && data[1] == (byte)'P' && data[2] == (byte)'N' && data[3] == (byte)'G')
+                obj.SetData("PNG", false, new MemoryStream(data));
+            // Pano başka bir program tarafından meşgulse 10 kez dene (eskiden ilk denemede vazgeçiliyordu).
+            Clipboard.SetDataObject(obj, true, 10, 100);
             Copied?.Invoke();
         }
-        catch { /* pano meşgul / bozuk görüntü: sessizce geç */ }
+        catch { /* bozuk görüntü / pano sürekli meşgul: sessizce geç */ }
     }
 
     public void Dispose() => Stop();

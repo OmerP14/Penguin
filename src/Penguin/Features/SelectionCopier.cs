@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
-using Timer = System.Windows.Forms.Timer;
+
 
 namespace Penguin.Features;
 
@@ -22,6 +22,7 @@ internal sealed class SelectionCopier : IDisposable
     private const int WM_LBUTTONUP = 0x0202;
     private const int WM_MOUSEMOVE = 0x0200;
     private const int IDC_IBEAM = 32513;
+    private const uint WM_QUIT = 0x0012;
     private const int DragThreshold = 6;     // px; bundan az kıpırdama "tıklama" sayılır
 
     /// <summary>Ctrl+C'nin tehlikeli olduğu pencere sınıfları (terminaller).</summary>
@@ -34,11 +35,15 @@ internal sealed class SelectionCopier : IDisposable
     };
 
     private readonly LowLevelMouseProc _proc;   // GC toplamasın diye alan olarak tutulur
-    private readonly Timer _copyDelay = new() { Interval = 80 };
-    private readonly IntPtr _ibeam;
     private readonly int _ownPid = Environment.ProcessId;
 
+    // Kanca KENDİ thread'inde çalışır. Eskiden arayüz thread'indeydi: Penguin bir an meşgul olunca
+    // (güncelleme kontrolü, tarama…) Windows zaman aşımı yüzünden kancayı sessizce kaldırıyor,
+    // "seçince kopyala" bir daha çalışmıyordu. Bu thread GetMessage'da uyur → CPU %0.
+    private Thread? _hookThread;
+    private uint _hookThreadId;
     private IntPtr _hook;
+    private int _copySeq;       // bekleyen kopyalamayı iptal etmek için sayaç
     private bool _enabled;
     private bool _suspended;
 
@@ -52,8 +57,6 @@ internal sealed class SelectionCopier : IDisposable
     public SelectionCopier()
     {
         _proc = HookProc;
-        _ibeam = LoadCursor(IntPtr.Zero, IDC_IBEAM);
-        _copyDelay.Tick += (_, _) => { _copyDelay.Stop(); CopyNow(); };
     }
 
     /// <summary>Ayardan aç/kapa.</summary>
@@ -73,19 +76,49 @@ internal sealed class SelectionCopier : IDisposable
     private void UpdateHook()
     {
         bool want = _enabled && !_suspended;
-        if (want && _hook == IntPtr.Zero)
+        if (want && _hookThread == null)
         {
-            _hook = SetWindowsHookEx(WH_MOUSE_LL, _proc, GetModuleHandle(null), 0);
+            using var ready = new ManualResetEventSlim();
+            _hookThread = new Thread(() => HookThread(ready)) { IsBackground = true, Name = "Penguin mouse hook" };
+            _hookThread.Start();
+            ready.Wait(2000);
         }
-        else if (!want && _hook != IntPtr.Zero)
+        else if (!want && _hookThread != null)
         {
-            UnhookWindowsHookEx(_hook);
-            _hook = IntPtr.Zero;
-            _copyDelay.Stop();
+            Interlocked.Increment(ref _copySeq); // bekleyen kopyalamayı iptal et
+            PostThreadMessage(_hookThreadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+            _hookThread.Join(2000);
+            _hookThread = null;
         }
     }
 
-    // Kanca her fare olayında çağrılır: olabildiğince kısa tut, asıl iş timer'da.
+    private void HookThread(ManualResetEventSlim ready)
+    {
+        _hookThreadId = GetCurrentThreadId();
+        _hook = SetWindowsHookEx(WH_MOUSE_LL, _proc, GetModuleHandle(null), 0);
+        // Mesaj kuyruğunu oluştur ki WM_QUIT ulaşabilsin.
+        PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
+        ready.Set();
+        while (GetMessage(out MSG msg, IntPtr.Zero, 0, 0) > 0)
+        {
+            TranslateMessage(ref msg);
+            DispatchMessage(ref msg);
+        }
+        if (_hook != IntPtr.Zero) UnhookWindowsHookEx(_hook);
+        _hook = IntPtr.Zero;
+    }
+
+    private void ScheduleCopy()
+    {
+        int seq = Interlocked.Increment(ref _copySeq);
+        // Uygulama seçimi bitirsin, sonra kopyala. Tek seferlik; sürekli çalışan timer yok.
+        _ = Task.Delay(80).ContinueWith(_ =>
+        {
+            if (Volatile.Read(ref _copySeq) == seq) CopyNow();
+        }, TaskScheduler.Default);
+    }
+
+    // Kanca her fare olayında çağrılır: olabildiğince kısa tut, asıl iş ScheduleCopy'de.
     private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
     {
         if (nCode >= 0)
@@ -97,7 +130,7 @@ internal sealed class SelectionCopier : IDisposable
                 _downPt = info.pt;
                 _buttonDown = true;
                 _sawText = IsTextCursor();
-                _copyDelay.Stop();
+                Interlocked.Increment(ref _copySeq); // yeni basış: bekleyen kopyalamayı iptal et
             }
             else if (msg == WM_MOUSEMOVE)
             {
@@ -123,8 +156,7 @@ internal sealed class SelectionCopier : IDisposable
 
                 if (dragged || _clickCount >= 2)
                 {
-                    _copyDelay.Stop();
-                    _copyDelay.Start(); // uygulama seçimi bitirsin, sonra kopyala
+                    ScheduleCopy();
                 }
             }
             else if (msg == WM_LBUTTONUP)
@@ -139,7 +171,8 @@ internal sealed class SelectionCopier : IDisposable
     private bool IsTextCursor()
     {
         var ci = new CURSORINFO { cbSize = Marshal.SizeOf<CURSORINFO>() };
-        return GetCursorInfo(ref ci) && ci.hCursor == _ibeam;
+        // Her seferinde taze al: imleç boyutu/teması veya DPI değişince sistem imleçleri yeniden yaratılır.
+        return GetCursorInfo(ref ci) && ci.hCursor == LoadCursor(IntPtr.Zero, IDC_IBEAM);
     }
 
     private void CopyNow()
@@ -186,7 +219,7 @@ internal sealed class SelectionCopier : IDisposable
     {
         _enabled = false;
         UpdateHook();
-        _copyDelay.Dispose();
+        // (thread UpdateHook içinde kapatıldı)
     }
 
     // ───────────── P/Invoke ─────────────
@@ -277,4 +310,33 @@ internal sealed class SelectionCopier : IDisposable
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSG
+    {
+        public IntPtr hwnd;
+        public uint message;
+        public IntPtr wParam, lParam;
+        public uint time;
+        public POINT pt;
+        public uint lPrivate;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int GetMessage(out MSG msg, IntPtr hWnd, uint min, uint max);
+
+    [DllImport("user32.dll")]
+    private static extern bool PeekMessage(out MSG msg, IntPtr hWnd, uint min, uint max, uint remove);
+
+    [DllImport("user32.dll")]
+    private static extern bool TranslateMessage(ref MSG msg);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr DispatchMessage(ref MSG msg);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostThreadMessage(uint threadId, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
 }
