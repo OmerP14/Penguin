@@ -108,6 +108,24 @@ internal sealed class PenguinWindow : Form
         // uygulama açılıp kapandığında ABN_FULLSCREENAPP gönderir → sürekli kontrol yok, CPU %0.
         var abd = NewAppBarData();
         _appBarRegistered = Native.SHAppBarMessage(Native.ABM_NEW, ref abd) != IntPtr.Zero;
+
+        // Yedek: Windows tam ekran "kapandı" haberini bazen göndermiyor (oyun çöküp kapanınca, tarayıcıda
+        // tam ekran video vb.). O zaman penguen gizli ve "seçince kopyala" kapalı kalıyordu. Ön plan penceresi
+        // her değiştiğinde durumu kendimiz de doğrularız. Olay tabanlı: pencere değişmedikçe hiçbir şey çalışmaz.
+        _foregroundProc = (_, _, hwnd, _, _, _, _) => RecheckFullscreen(hwnd);
+        _foregroundHook = Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
+            IntPtr.Zero, _foregroundProc, 0, 0, Native.WINEVENT_OUTOFCONTEXT);
+    }
+
+    private Native.WinEventDelegate? _foregroundProc; // GC toplamasın diye alanda
+    private IntPtr _foregroundHook;
+    private bool _fullscreenApp;  // herhangi bir ekranda tam ekran uygulama var mı (kancayı askıya alan durum)
+
+    private void RecheckFullscreen(IntPtr fg)
+    {
+        if (IsDisposed || fg == Handle) return;
+        bool fs = Native.IsFullscreenWindow(fg);
+        if (fs != _fullscreenApp) OnFullscreenChanged(fs);
     }
 
     private Native.APPBARDATA NewAppBarData() => new()
@@ -123,6 +141,12 @@ internal sealed class PenguinWindow : Form
         {
             OnFullscreenChanged(m.LParam != IntPtr.Zero);
             return;
+        }
+        if (m.Msg == Native.WM_POWERBROADCAST && (int)m.WParam == Native.PBT_APMRESUMEAUTOMATIC)
+        {
+            // Uykudan uyandı: tam ekran durumu eskimiş olabilir; internet gelsin diye 60 sn sonra güncellemeye bak.
+            RecheckFullscreen(Native.GetForegroundWindow());
+            MaybeAutoUpdateCheck(60_000);
         }
         base.WndProc(ref m);
     }
@@ -140,6 +164,7 @@ internal sealed class PenguinWindow : Form
                 return;
 
             // Oyun hangi ekranda olursa olsun fare kancasını tamamen kaldır.
+            _fullscreenApp = true;
             _selectionCopier?.SetSuspended(true);
 
             // Başka bir monitördeki tam ekran uygulama penguene engel değil.
@@ -149,7 +174,9 @@ internal sealed class PenguinWindow : Form
         }
         else
         {
+            _fullscreenApp = false;
             _selectionCopier?.SetSuspended(false);
+            MaybeAutoUpdateCheck(10_000); // oyundayken ertelenen güncelleme kontrolü
         }
         _fullscreen = opened;
         UpdateVisibility();
@@ -174,19 +201,35 @@ internal sealed class PenguinWindow : Form
         startupTrim.Tick += (_, _) => { startupTrim.Stop(); startupTrim.Dispose(); ReleaseMemory(); };
         startupTrim.Start();
         Features.SelfUpdate.CleanupOldDownloads();
-        if (_settings.AutoUpdate && (_settings.LastUpdateCheck is not { } last || (DateTime.Now - last).TotalHours >= 24))
-        {
-            // Tek seferlik: açılıştan 15 sn sonra bir kez bakar, sonra timer atılır.
-            var updateCheck = new System.Windows.Forms.Timer { Interval = 15_000 };
-            updateCheck.Tick += async (_, _) => { updateCheck.Stop(); updateCheck.Dispose(); await CheckSelfUpdateAsync(); };
-            updateCheck.Start();
-        }
+        MaybeAutoUpdateCheck(15_000);
         if (!_settings.Welcomed)
         {
             _settings.Welcomed = true;
             _settings.Save();
             BeginInvoke(() => Say(L.T("Merhaba, ben Penguin! Bir şey lazım olursa bana tıkla.", "Hi, I'm Penguin! Click me whenever you need something.")));
         }
+    }
+
+    private bool _updateCheckPending;
+
+    /// <summary>
+    /// Otomatik güncelleme açıksa ve son bakıştan 24 saat geçtiyse, <paramref name="delayMs"/> sonra BİR KEZ bakar.
+    /// Sadece olaylarla çağrılır: açılış, uykudan uyanma, tam ekran uygulamanın kapanması.
+    /// (Eskiden sadece açılışta bakılıyordu: bilgisayar hiç kapatılmayıp uyku/uyan ile kullanılınca güncelleme gelmiyordu.)
+    /// </summary>
+    private void MaybeAutoUpdateCheck(int delayMs)
+    {
+        if (_updateCheckPending || !_settings.AutoUpdate) return;
+        if (_settings.LastUpdateCheck is { } last && (DateTime.Now - last).TotalHours < 24) return;
+        _updateCheckPending = true;
+        var updateCheck = new System.Windows.Forms.Timer { Interval = delayMs }; // tek seferlik, sonra atılır
+        updateCheck.Tick += async (_, _) =>
+        {
+            updateCheck.Stop(); updateCheck.Dispose();
+            _updateCheckPending = false;
+            await CheckSelfUpdateAsync();
+        };
+        updateCheck.Start();
     }
 
     /// <summary>GitHub'da Penguin'in yeni sürümü var mı? Varsa sorar, onaylanırsa indirip kurar ve kapanır.</summary>
@@ -639,6 +682,7 @@ internal sealed class PenguinWindow : Form
             }
             _batteryLog.Dispose();
             _bubble?.Dispose();
+            if (_foregroundHook != IntPtr.Zero) { Native.UnhookWinEvent(_foregroundHook); _foregroundHook = IntPtr.Zero; }
             _selectionCopier?.Dispose();
             _screenshotCopier?.Dispose();
             _menu?.Dispose();

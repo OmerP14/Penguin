@@ -108,8 +108,9 @@ internal sealed class ScreenshotCopier : IDisposable
     /// <summary>
     /// Dosya TAMAMEN yazılana kadar bekler (en çok ~15 sn). Eskiden ilk okunabilen anda okunuyordu;
     /// Windows dosyayı hâlâ yazarken okununca görüntünün alt yarısı gri çıkıyordu.
-    /// Tamam sayılması için: yazan program dosyayı bırakmış olmalı (paylaşımsız açılabiliyor),
-    /// boyut iki okuma arasında değişmemeli ve dosya kendi bitiş işaretiyle bitmeli (PNG: IEND, JPEG: FFD9).
+    /// Tamam sayılması için: boyut iki okuma arasında değişmemeli ve dosya kendi bitiş işaretiyle
+    /// bitmeli (PNG: IEND, JPEG: FFD9). Kilit beklenmez: Snipping Tool dosyayı kaydettikten sonra da
+    /// bir süre açık tutabiliyor; kilide bakınca bazı görüntüler hiç yakalanmıyordu.
     /// </summary>
     private static byte[]? ReadWhenComplete(string path, string ext)
     {
@@ -119,8 +120,7 @@ internal sealed class ScreenshotCopier : IDisposable
             Thread.Sleep(i < 10 ? 150 : 300);
             try
             {
-                // FileShare.Read: başka biri dosyaya hâlâ yazıyorsa açılamaz → IOException → bekle.
-                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 long len = fs.Length;
                 if (len == 0 || len != lastLen) { lastLen = len; continue; }
                 var data = new byte[len];

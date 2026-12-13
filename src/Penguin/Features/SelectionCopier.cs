@@ -114,7 +114,7 @@ internal sealed class SelectionCopier : IDisposable
         // Uygulama seçimi bitirsin, sonra kopyala. Tek seferlik; sürekli çalışan timer yok.
         _ = Task.Delay(80).ContinueWith(_ =>
         {
-            if (Volatile.Read(ref _copySeq) == seq) CopyNow();
+            if (Volatile.Read(ref _copySeq) == seq) CopyNow(seq);
         }, TaskScheduler.Default);
     }
 
@@ -175,12 +175,9 @@ internal sealed class SelectionCopier : IDisposable
         return GetCursorInfo(ref ci) && ci.hCursor == LoadCursor(IntPtr.Zero, IDC_IBEAM);
     }
 
-    private void CopyNow()
+    // Thread havuzunda çalışır (bekleme arayüzü ve kancayı tutmaz).
+    private void CopyNow(int seq)
     {
-        // Kullanıcı hâlâ bir tuşa/düğmeye basıyorsa karışma (Ctrl+Shift+C gibi istenmeyen kısayollar olmasın).
-        if (IsDown(0x10) || IsDown(0x11) || IsDown(0x12) || IsDown(0x5B) || IsDown(0x5C) || IsDown(0x01))
-            return;
-
         IntPtr fg = GetForegroundWindow();
         if (fg == IntPtr.Zero)
             return;
@@ -194,7 +191,24 @@ internal sealed class SelectionCopier : IDisposable
         if (TerminalClasses.Contains(cls.ToString()))
             return;
 
-        SendCtrlC();
+        // Bazı programlar (Office, Electron, ağır web sayfaları) Ctrl+C'yi geç işler ya da ilkini kaçırır;
+        // o zaman panoda ESKİ metin kalıyordu. Pano gerçekten değişti mi bak, değişmediyse tekrar dene.
+        uint before = GetClipboardSequenceNumber();
+        int[] waits = { 0, 150, 350 };
+        foreach (int wait in waits)
+        {
+            if (wait > 0)
+            {
+                Thread.Sleep(wait);
+                if (GetClipboardSequenceNumber() != before) return;            // kopyalandı
+            }
+            if (Volatile.Read(ref _copySeq) != seq) return;                    // kullanıcı yeniden tıkladı
+            if (GetForegroundWindow() != fg) return;                           // başka pencereye geçildi
+            // Kullanıcı hâlâ bir tuşa/düğmeye basıyorsa karışma (Ctrl+Shift+C gibi istenmeyen kısayollar olmasın).
+            if (IsDown(0x10) || IsDown(0x11) || IsDown(0x12) || IsDown(0x5B) || IsDown(0x5C) || IsDown(0x01))
+                return;
+            SendCtrlC();
+        }
     }
 
     private static bool IsDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
@@ -212,7 +226,8 @@ internal sealed class SelectionCopier : IDisposable
     private static INPUT Key(ushort vk, bool up) => new()
     {
         type = 1, // INPUT_KEYBOARD
-        u = new InputUnion { ki = new KEYBDINPUT { wVk = vk, dwFlags = up ? 0x0002u : 0u } },
+        // Tarama kodu da verilir: bazı programlar sadece sanal tuş kodlu girişi yok sayıyor.
+        u = new InputUnion { ki = new KEYBDINPUT { wVk = vk, wScan = (ushort)MapVirtualKey(vk, 0), dwFlags = up ? 0x0002u : 0u } },
     };
 
     public void Dispose()
@@ -339,4 +354,10 @@ internal sealed class SelectionCopier : IDisposable
 
     [DllImport("kernel32.dll")]
     private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetClipboardSequenceNumber();
+
+    [DllImport("user32.dll")]
+    private static extern uint MapVirtualKey(uint code, uint mapType);
 }
